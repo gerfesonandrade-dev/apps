@@ -4,7 +4,7 @@ import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
 import { diff } from './settings-diff';
 import type {
   AppUser, AuditEntry, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
-  MapPoint, Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
+  MapPoint, Role, RouteDetail, RouteInput, RouteSummary, RouteVersionView, SearchResult, Stats, UserStatus,
 } from './types';
 
 /** Texto de busca: minúsculo, sem acento, espaços colapsados (mesma regra do hob_norm do SQL). */
@@ -120,6 +120,16 @@ export class MemoryData implements DataLayer {
   }
   async getRoute(id: string): Promise<RouteDetail | null> {
     return this.routeStore.get(id)?.detail ?? null;
+  }
+  async listRouteVersions(id: string): Promise<RouteVersionView[]> {
+    const r = this.routeStore.get(id)?.detail;
+    if (!r) return [];
+    // a camada de memória guarda só a versão vigente
+    return [{
+      id: `${id}-v1`, current: true, stopCount: r.stopCount, producerCount: r.producerCount, supportCount: r.supportCount,
+      importedAt: r.dataAsOf ?? new Date(0).toISOString(), batchId: 'memoria', batchStatus: 'aplicado',
+      ...(r.plannedAt ? { plannedAt: r.plannedAt } : {}), ...(r.distanceKm !== undefined ? { distanceKm: r.distanceKm } : {}),
+    }];
   }
   async listMapPoints(): Promise<MapPoint[]> {
     return [...this.producers.values()]

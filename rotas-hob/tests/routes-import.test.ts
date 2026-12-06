@@ -149,6 +149,21 @@ describe.skipIf(!url)('importação de rotas (Postgres)', () => {
     await expect(archiveBatch(sql, 'x', null)).rejects.toMatchObject({ code: 'nao_encontrado' });
   });
 
+  it('histórico de versões: a vigente primeiro, a anterior guardada, e o arquivamento aparece', async () => {
+    const id = (await data.listRoutes({ q: '55901' })).items[0]!.id;
+    let v = await data.listRouteVersions(id);
+    expect(v.map((x) => [x.current, x.stopCount, x.batchStatus])).toEqual([[true, 6, 'aplicado'], [false, 7, 'aplicado']]);
+    expect(v[0]!.batchId).toBe(second);
+    await archiveBatch(sql, second, null);
+    v = await data.listRouteVersions(id);
+    // arquivado: a anterior volta a valer e a versão do envio arquivado fica marcada, sem sumir
+    expect(v.map((x) => [x.current, x.stopCount, x.batchStatus]).sort()).toEqual([[false, 6, 'arquivado'], [true, 7, 'aplicado']]);
+    await restoreBatch(sql, second, null);
+    expect((await data.listRouteVersions(id))[0]!.current).toBe(true);
+    expect(await data.listRouteVersions('nao-existe')).toEqual([]);
+    expect(await data.listRouteVersions('00000000-0000-0000-0000-000000000000')).toEqual([]);
+  });
+
   it('coordenada nova de produtor cadastrado é somada, sem escolher nem corrigir', async () => {
     const moved = FIXTURE.replace('-37.6000000,-10.2000000', '-37.7000000,-10.3000000').replace('55903 R - 55903 R - 05/12/2026 06:10', '55903 R - 55903 R - 06/12/2026 06:10');
     const { id } = await createRouteBatch(sql, upload('rotas3.kml', moved));

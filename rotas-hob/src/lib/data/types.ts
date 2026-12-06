@@ -129,6 +129,23 @@ export interface RouteDetail extends RouteSummary {
   track?: Coord[];
 }
 
+/** Uma versão de rota que já foi importada. Cada envio com o KML da rota diferente cria uma. */
+export interface RouteVersionView {
+  id: string;
+  /** vigente = a que o painel e o bot mostram agora */
+  current: boolean;
+  plannedAt?: string;
+  distanceKm?: number;
+  stopCount: number;
+  producerCount: number;
+  supportCount: number;
+  /** quando o envio que trouxe esta versão foi feito */
+  importedAt: string;
+  batchId: string;
+  /** situação do envio: "aplicado" ou "arquivado" (versão de envio arquivado não vale) */
+  batchStatus: string;
+}
+
 /** Ponto de produtor para o mapa geral: uma entrada por coordenada válida. */
 export interface MapPoint {
   id: string;
@@ -207,6 +224,8 @@ export interface DataLayer {
   getRoute(id: string): Promise<RouteDetail | null>;
   /** Todas as coordenadas válidas de produtores ativos, para o mapa geral. */
   listMapPoints(): Promise<MapPoint[]>;
+  /** versões da rota, a mais recente primeiro; vazio se a rota não existe. */
+  listRouteVersions(id: string): Promise<RouteVersionView[]>;
   /** KML da rota como veio, embrulhado num <kml> válido para download. */
   getRouteKml(id: string): Promise<{ filename: string; xml: string } | null>;
 

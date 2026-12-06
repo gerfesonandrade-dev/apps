@@ -9,9 +9,10 @@ import { DataTable, type Column } from '@/components/ui/DataTable';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatTile } from '@/components/ui/StatTile';
 import { Chip } from '@/components/ui/StatusChip';
+import { Archive, Check, History } from 'lucide-react';
 import { fmtDate, fmtDateTime } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
-import type { RouteStopView, SupportKind } from '@/lib/data/types';
+import type { RouteStopView, RouteVersionView, SupportKind } from '@/lib/data/types';
 import { requirePanelUser } from '@/lib/panel';
 
 export const metadata: Metadata = { title: 'Rota' };
@@ -20,9 +21,9 @@ export const dynamic = 'force-dynamic';
 const SUPPORT: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio' };
 
 export default async function Rota({ params }: { params: Promise<{ id: string }> }) {
-  await requirePanelUser();
+  const me = await requirePanelUser();
   const { id } = await params;
-  const r = await getData().getRoute(id);
+  const [r, versions] = await Promise.all([getData().getRoute(id), getData().listRouteVersions(id)]);
   if (!r) notFound();
   const invalid = r.stops.filter((s) => s.coord && !s.coord.valid).length;
   const unknown = r.stops.filter((s) => s.kind === 'produtor' && !s.producerId).length;
@@ -48,6 +49,24 @@ export default async function Rota({ params }: { params: Promise<{ id: string }>
         </span>
       ),
     },
+  ];
+
+  const km = (n: number | undefined) => (n === undefined ? '—' : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(n)} km`);
+  const versionCols: Column<RouteVersionView>[] = [
+    { key: 'at', header: 'Enviada em', primary: true, cell: (v) => fmtDateTime(v.importedAt) ?? '—' },
+    {
+      key: 'state', header: 'Situação',
+      cell: (v) =>
+        v.current ? <Chip tone="ok" icon={Check}>vigente</Chip>
+        : v.batchStatus === 'arquivado' ? <Chip tone="warn" icon={Archive}>envio arquivado</Chip>
+        : <Chip tone="neutral" icon={History}>anterior</Chip>,
+    },
+    { key: 'planned', header: 'Planejada em', cell: (v) => fmtDateTime(v.plannedAt) ?? '—' },
+    { key: 'km', header: 'Distância', cell: (v) => km(v.distanceKm) },
+    { key: 'stops', header: 'Paradas', cell: (v) => `${v.producerCount} produtores · ${v.supportCount} apoios` },
+    ...(me.role === 'admin'
+      ? [{ key: 'batch', header: 'Envio', cell: (v: RouteVersionView) => <Link className="text-accent-text underline" href={`/importar/${v.batchId}`}>ver envio</Link> }]
+      : []),
   ];
 
   return (
@@ -86,6 +105,16 @@ export default async function Rota({ params }: { params: Promise<{ id: string }>
       </div>
 
       <DataTable caption={`Paradas da rota ${r.label}, na ordem de visita`} columns={columns} rows={r.stops} rowKey={(s) => String(s.seq)} />
+
+      <section aria-labelledby="versoes" className="mt-8">
+        <h2 id="versoes" className="mb-1 text-base font-bold">Histórico de versões</h2>
+        <p className="mb-3 mt-0 text-sm text-text-muted">
+          {versions.length > 1
+            ? 'Cada envio com o KML desta rota diferente criou uma versão. Só a vigente aparece no painel e no bot; arquivar um envio devolve a anterior.'
+            : 'Só existe uma versão desta rota até agora. Quando um envio trouxer a rota diferente, a anterior fica guardada aqui.'}
+        </p>
+        <DataTable caption={`Versões da rota ${r.label}`} columns={versionCols} rows={versions} rowKey={(v) => v.id} />
+      </section>
     </>
   );
 }

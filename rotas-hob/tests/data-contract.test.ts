@@ -327,6 +327,13 @@ describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
       expect(d.track![0]).toEqual({ lat: -10.2, lon: -37.5, valid: true });
       expect(d.track![1]).toEqual({ lat: -10.1306733, lon: -37.5840883, valid: true });
     });
+    it('histórico de versões traz ao menos a vigente, com as contagens da rota', async () => {
+      const r = (await data.listRoutes({ q: '55901' })).items[0]!;
+      const v = await data.listRouteVersions(r.id);
+      expect(v.length).toBeGreaterThanOrEqual(1);
+      expect(v[0]).toMatchObject({ current: true, stopCount: r.stopCount, producerCount: r.producerCount, supportCount: r.supportCount });
+      expect(await data.listRouteVersions('nao-existe')).toEqual([]);
+    });
     it('lista as coordenadas válidas de produtores para o mapa geral', async () => {
       const expected = new Set(producers.flatMap((p) => (p.location.valid ? [`${p.code}|${p.location.lat}|${p.location.lon}`] : [])));
       const pts = await data.listMapPoints();

@@ -6,7 +6,7 @@ import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, AuditEntry, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
-  MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, SearchResult, Stats, SupportKind, UserStatus,
+  MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, RouteVersionView, SearchResult, Stats, SupportKind, UserStatus,
 } from './types';
 
 type Sql = postgres.Sql;
@@ -197,6 +197,23 @@ export class PostgresData implements DataLayer {
     return { ...this.routeSummary(r), stops, ...(track ? { track } : {}) };
   }
 
+  async listRouteVersions(id: string): Promise<RouteVersionView[]> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
+    const rows = await this.sql<Row[]>`
+      select rv.id, rv.is_current, rv.planned_at, rv.distance_km, rv.batch_id, rv.created_at, b.status as batch_status,
+        (select count(*) from route_stops s where s.route_version_id = rv.id) as stop_count,
+        (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'produtor') as producer_count,
+        (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'apoio') as support_count
+      from route_versions rv join import_batches b on b.id = rv.batch_id
+      where rv.route_id = ${id}
+      order by rv.created_at desc, rv.id`;
+    return rows.map((r): RouteVersionView => ({
+      id: r.id, current: r.is_current, stopCount: Number(r.stop_count), producerCount: Number(r.producer_count), supportCount: Number(r.support_count),
+      importedAt: new Date(r.created_at).toISOString(), batchId: r.batch_id, batchStatus: r.batch_status,
+      ...(r.planned_at ? { plannedAt: new Date(r.planned_at).toISOString() } : {}),
+      ...(r.distance_km !== null ? { distanceKm: Number(r.distance_km) } : {}),
+    }));
+  }
   async listMapPoints(): Promise<MapPoint[]> {
     const rows = await this.sql<Row[]>`
       select p.id, p.code, p.name, l.lat, l.lon

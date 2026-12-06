@@ -118,7 +118,7 @@ Verificação: 173 testes (com banco), typecheck, build, axe 0 violações em 14
 
 Mais difícil do que parecia: o limite de 4,5 MB do corpo de requisição na Vercel (o KML tem ~5,6 MB). Solução: gzip no navegador; o caminho definitivo é URL assinada para o Storage.
 
-Fora desta rodada: comando `rota` do bot, mapa, histórico de versões na tela, importar produtores pelo painel, retenção/limpeza de envios antigos.
+Fora desta rodada (feito depois, ver as seções abaixo): comando `rota` do bot, mapa, histórico de versões na tela, importar produtores pelo painel, retenção/limpeza de envios antigos.
 
 ## Comando `rota` no bot (2026-12-06)
 
@@ -162,3 +162,9 @@ Dois defeitos achados: empurrar um ZIP com mais de ~1.800 arquivos pequenos de u
 
 Verificação: 224 testes com banco (conferir, números batem com aplicar, data dos dados, mesmo arquivo duas vezes, mudança de nome, arquivar e restaurar, LGPD, CPF fora das tabelas, limpeza), typecheck, build, e fluxo real no navegador: enviar o ZIP, conferir, aplicar, reenviar (recusado); axe sem violações.
 **Risco aberto:** o formato real do KML de produtores em ZIP (nomes dos arquivos, quantidade) não foi visto aqui; testado com as fixtures fictícias de 30 arquivos.
+
+## Histórico de versões da rota (2026-12-06)
+
+A ficha da rota (`/rotas/[id]`) ganhou a seção **Histórico de versões**: cada envio que trouxe o KML da rota diferente criou uma versão. A tabela mostra quando foi enviada, a situação (vigente, anterior ou de envio arquivado), a data planejada, a distância, as paradas e, para administrador, o link para o envio. Arquivar um envio mantém a versão dele na lista, marcada, e a anterior volta a ser a vigente. Dado novo na camada de dados: `listRouteVersions` (Postgres e memória, esta só com a vigente), coberto no contrato das duas camadas e no teste com dois envios reais (arquivar e restaurar).
+
+Verificação: 227 testes com banco, typecheck, build, axe sem violações, e fluxo no navegador com dois envios reais da mesma rota (uma parada a menos no segundo).
