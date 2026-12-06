@@ -26,6 +26,8 @@ const routeKey = (r: string | null | undefined) => (r ?? '').trim().toUpperCase(
 
 export function buildSnapshot(raw: RawSnapshot): Snapshot {
   const date = raw.meta.iso;
+  // hora (Bahia) da última leitura do TLC; só vale para decidir atraso se for do próprio dia
+  const readMin = raw.meta.observed_until?.slice(0, 10) === date ? minutes(raw.meta.observed_until.slice(11, 16)) : null;
   const nameByCode = new Map<string, string>();
   const routeByCode = new Map<string, string>();
   for (const r of raw.rotas) {
@@ -52,6 +54,7 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
       route: p.route, carrier: p.carrier, plannedDeparture: p.departure, vehicle: t?.placa ?? p.vehicle, driver: t?.motorista || undefined,
       producers: p.producers, plannedVolumeL: p.volume, status: 'sem_saida',
     };
+    if (!t?.saida && readMin !== null && /^\d\d:\d\d/.test(p.departure)) row.overdue = readMin > minutes(p.departure) + TOLERANCE_MIN;
     if (t?.saida) {
       row.status = tripStatus(t);
       row.departedAt = hhmm(t.saida.hora);
@@ -80,6 +83,8 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
     planned: routes.length,
     departed: departed.length,
     notDeparted: routes.length - departed.length,
+    overdue: routes.filter((r) => r.status === 'sem_saida' && r.overdue).length,
+    waiting: routes.filter((r) => r.status === 'sem_saida' && !r.overdue).length,
     inProgress: routes.filter((r) => r.status === 'em_curso').length,
     finished: routes.filter((r) => r.status === 'finalizada').length,
     late: routes.filter((r) => r.punctuality === 'atrasada').length,

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Logo } from '@/components/Logo';
+import { AuthShell } from '@/components/AuthShell';
 import { Alert } from '@/components/ui/Alert';
 
 export const metadata: Metadata = { title: 'Entrar', referrer: 'no-referrer' };
@@ -14,19 +14,19 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   const { t } = await searchParams;
   const ok = typeof t === 'string' && /^[A-Za-z0-9_-]{8,24}$/.test(t);
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
-      <h1 className="m-0"><Logo size={44} /></h1>
+    <AuthShell>
+      <h1 className="m-0 font-display text-2xl">Abrir o painel</h1>
       {ok ? (
-        <form method="post" action="/api/painel/entrar" className="flex flex-col gap-3">
+        <form method="post" action="/api/painel/entrar" className="mt-2 flex flex-col gap-4">
           <input type="hidden" name="t" value={t} />
-          <p className="text-sm text-text-muted">Confirme para abrir o painel neste aparelho. Este link funciona uma vez.</p>
-          <button type="submit" className="min-h-touch rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+          <p className="m-0 text-sm text-text-muted">Confirme para abrir o painel neste aparelho. Este link funciona uma vez.</p>
+          <button type="submit" className="min-h-touch rounded-full bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
             Entrar no painel
           </button>
         </form>
       ) : (
-        <Alert variant="error" title="Link inválido.">Envie /painel ao bot no Telegram para receber um link novo.</Alert>
+        <div className="mt-4"><Alert variant="error" title="Link inválido.">Envie /painel ao bot no Telegram para receber um link novo.</Alert></div>
       )}
-    </main>
+    </AuthShell>
   );
 }

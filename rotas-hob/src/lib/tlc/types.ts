@@ -20,6 +20,8 @@ export interface RouteRow {
   arrivedAt?: string;
   lastMove?: { at: string; kind: string; point: string };
   sos?: boolean;
+  /** sem saída e já passou do horário previsto + tolerância; antes disso a rota só está aguardando. */
+  overdue?: boolean;
 }
 
 export interface CollectionRow { at: string; code: string; name?: string; route?: string; liters?: number }
@@ -32,7 +34,7 @@ export interface Snapshot {
   stale: boolean;
   planningDay: number;
   totals: { producers: number; collected: number; pct: number };
-  counts: { planned: number; departed: number; notDeparted: number; inProgress: number; finished: number; late: number; early: number; onTime: number };
+  counts: { planned: number; departed: number; notDeparted: number; overdue: number; waiting: number; inProgress: number; finished: number; late: number; early: number; onTime: number };
   routes: RouteRow[];
   onRoute: RouteRow[];
   sos: RouteRow[];

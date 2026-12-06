@@ -47,7 +47,7 @@ export function AppShell({ children, user, preview }: { children: ReactNode; use
         </a>
 
         {/* barra lateral estreita: ícone e nome, sempre visíveis */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[96px] flex-col items-center gap-4 rounded-r-xl bg-surface-raised py-5 shadow-soft lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[104px] flex-col items-center gap-4 rounded-r-xl bg-surface-raised py-5 shadow-soft lg:flex">
           <Link href="/" aria-label="ROTAS HOB, início" className="rounded-lg">
             <Image src="/brand/icone-192.png" alt="" width={44} height={44} priority />
           </Link>
@@ -56,14 +56,14 @@ export function AppShell({ children, user, preview }: { children: ReactNode; use
           </nav>
         </aside>
 
-        <div className="lg:ml-[96px]">
+        <div className="lg:ml-[104px]">
           {/* barra superior */}
           <header className="sticky top-0 z-20 bg-surface px-4 py-3 lg:px-8">
             <div className="mx-auto flex max-w-content items-center gap-3">
               <div className="lg:hidden"><Logo size={28} /></div>
               <SearchBox className="hidden flex-1 md:block md:max-w-xl" />
               <div className="ml-auto flex items-center gap-2">
-                {isAdmin && <OpenChatButton variant="quiet" className="bg-surface-raised">TLC</OpenChatButton>}
+                {isAdmin && <OpenChatButton variant="quiet" className="bg-surface-raised max-sm:min-w-touch max-sm:px-0" label="Conversar com o SmartQuestion"><span className="hidden sm:inline">SmartQuestion</span></OpenChatButton>}
                 <div className="hidden lg:block"><UserBox user={user} preview={preview} /></div>
                 <details className="relative lg:hidden">
                   <summary className="flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center rounded-md bg-surface-raised" aria-label="Abrir menu">

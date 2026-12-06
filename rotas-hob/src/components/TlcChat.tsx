@@ -41,7 +41,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch('/api/tlc/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = (await res.json().catch(() => ({}))) as { texts?: string[]; buttons?: Btn[]; erro?: string };
-      if (!res.ok) throw new Error(j.erro ?? 'Não consegui falar com a TLC.');
+      if (!res.ok) throw new Error(j.erro ?? 'Não consegui falar com o SmartQuestion.');
       setMsgs((m) => [...m, ...(j.texts?.length ? j.texts : ['(sem texto na resposta)']).map((t) => ({ who: 'tlc' as const, text: t }))]);
       setButtons(j.buttons ?? []);
     } catch (e) {
@@ -60,7 +60,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
           <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex h-full w-full max-w-md flex-col bg-surface-raised shadow-pop">
             <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
               <div>
-                <h2 id={titleId} className="m-0 text-base font-bold">Conversar com a TLC</h2>
+                <h2 id={titleId} className="m-0 text-base font-bold">Conversar com o SmartQuestion</h2>
                 <p className="m-0 text-xs text-text-muted">Consultas de coleta e transporte. Só leitura: aqui nada é registrado.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Fechar conversa" className="flex min-h-touch min-w-touch items-center justify-center rounded-md hover:bg-surface">
@@ -86,7 +86,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
                   }`}>{m.text}</p>
                 </div>
               ))}
-              {busy && <p className="m-0 text-sm text-text-muted" role="status">A TLC está consultando…</p>}
+              {busy && <p className="m-0 text-sm text-text-muted" role="status">O SmartQuestion está consultando…</p>}
               {buttons.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {buttons.map((b) => (
@@ -106,7 +106,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
                 void send({ text: t }, t);
               }}
             >
-              <label htmlFor={`${titleId}-in`} className="sr-only">Mensagem para a TLC</label>
+              <label htmlFor={`${titleId}-in`} className="sr-only">Mensagem para o SmartQuestion</label>
               <input id={`${titleId}-in`} ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} autoComplete="off" placeholder="Ex.: quantos % já coletamos hoje?" className="min-h-touch min-w-0 flex-1 rounded-md border border-border-input bg-bg px-3 text-sm" />
               <button type="submit" disabled={busy || !text.trim()} className="flex min-h-touch min-w-touch items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-50" aria-label="Enviar">
                 <Send aria-hidden size={18} />
@@ -119,12 +119,12 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function OpenChatButton({ prefill, children, variant = 'primary', className = '' }: { prefill?: string; children: ReactNode; variant?: 'primary' | 'quiet' | 'icon'; className?: string }) {
+export function OpenChatButton({ prefill, children, variant = 'primary', className = '', label }: { prefill?: string; children: ReactNode; variant?: 'primary' | 'quiet' | 'icon'; className?: string; label?: string }) {
   const { open } = useTlcChat();
   const base = 'inline-flex min-h-touch items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold';
   const cls = variant === 'primary' ? 'bg-accent text-on-accent hover:bg-accent-hover' : variant === 'quiet' ? 'border border-border-input hover:bg-surface' : 'min-w-touch hover:bg-surface px-0';
   return (
-    <button type="button" onClick={() => open(prefill)} className={`${base} ${cls} ${className}`}>
+    <button type="button" aria-label={label} onClick={() => open(prefill)} className={`${base} ${cls} ${className}`}>
       <MessageCircle aria-hidden size={18} />
       {children}
     </button>

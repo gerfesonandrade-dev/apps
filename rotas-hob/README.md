@@ -19,6 +19,7 @@ npm run dev              # painel em http://localhost:3000 (prévia, dados fict�
 | `PIN_PEPPER` | segredo do servidor misturado ao PIN antes do argon2id (mínimo 32 caracteres) |
 | `APP_URL` / `CRON_SECRET` | endereço público do painel (link do `/painel`) e segredo da limpeza diária |
 | `TLC_API_URL` / `TLC_API_TOKEN` | API do SmartQuestion para o Início e a conversa. Só no servidor. Sem token, produção mostra "sem conexão" (nunca dados fictícios) |
+| `TELEGRAM_BOT_USERNAME` | usuário do bot, sem @ (opcional): mostra o botão "Abrir o bot no Telegram" na tela de entrada |
 | `HOB_PANEL_PREVIEW` | `1` mostra o painel de prévia (sem login). Não ligar em produção. |
 | `HOB_ALLOW_FAKE_DATA` | `1` permite a camada de dados em memória em produção. Só para teste. |
 

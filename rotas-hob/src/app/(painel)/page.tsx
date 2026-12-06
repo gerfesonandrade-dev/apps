@@ -35,16 +35,16 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       {erro === 'permissao' && <div className="mb-4"><Alert variant="warning" title="Sem permissão.">Essa tela é só para administradores.</Alert></div>}
 
       {res.state === 'off' && (
-        <Card><Alert variant="warning" title="TLC não configurada.">Defina TLC_API_TOKEN no servidor para ver a operação do dia aqui.</Alert></Card>
+        <Card><Alert variant="warning" title="SmartQuestion não configurado.">Defina TLC_API_TOKEN no servidor para ver a operação do dia aqui.</Alert></Card>
       )}
       {res.state === 'error' && (
-        <Alert variant="error" title="Não consegui ler o TLC agora.">{res.message}. O painel tenta de novo a cada abertura.</Alert>
+        <Alert variant="error" title="Não consegui ler o SmartQuestion agora.">{res.message}. O painel tenta de novo a cada abertura.</Alert>
       )}
 
       {res.state === 'ok' && (
         <div className="space-y-4">
           {res.demo && <Alert variant="warning" title="Dados de demonstração.">Sem TLC_API_TOKEN, o painel usa números fictícios.</Alert>}
-          {res.snapshot.stale && <Alert variant="warning" title="Dados do TLC desatualizados.">A última leitura do SmartQuestion está antiga. Confira a extensão.</Alert>}
+          {res.snapshot.stale && <Alert variant="warning" title="Dados do SmartQuestion desatualizados.">A última leitura do SmartQuestion está antiga. Confira a extensão.</Alert>}
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-4">
               <Hero s={res.snapshot} canChat={user.role === 'admin'} />
@@ -65,7 +65,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       )}
 
       <p className="mb-0 mt-6 text-xs text-text-muted">
-        Cadastro de produtores: {stats.producers} ativos{base ? `, dados de ${base}` : ''}. Rotas, coletas e saídas vêm do TLC (SmartQuestion).
+        Cadastro de produtores: {stats.producers} ativos{base ? `, dados de ${base}` : ''}. Rotas, coletas e saídas vêm do SmartQuestion.
       </p>
     </>
   );

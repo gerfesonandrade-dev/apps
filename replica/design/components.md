@@ -172,6 +172,18 @@ Painéis do Início (components/dashboard)
   estados         sem conexão (off), erro, demonstração (fixtures), dado velho; skeleton em loading.tsx
   lacuna          PC/NC mostram "Motivo:" assim que a API enviar motivo; hoje a tela avisa que não vem
 
+AuthShell (login e entrar)
+  layout      faixa de marca navy (logo, frase, listra do gradiente) + cartão; no celular a faixa vai para cima
+  conteúdo    passos numerados em círculos laranja; botão "Abrir o bot no Telegram" se TELEGRAM_BOT_USERNAME existir
+
+PageHeader
+  sobretítulo + título Montserrat itálico + ação à direita; usado em todas as páginas do painel
+
+Situação da rota (Início)
+  Aguardando  neutro: sem saída e ainda dentro do horário previsto + 30 min
+  Sem saída   perigo: passou do horário + tolerância (a linha da tabela não é mais pintada)
+  celular     a tabela vira lista de cartões (rota, situação, previsto/saída, placa, pontualidade)
+
 TlcChat
   diálogo         role=dialog, foco no campo, Esc fecha, histórico em role=log
   segurança       só admin, só comandos de leitura (lista fechada), botões que alteram dados são descartados

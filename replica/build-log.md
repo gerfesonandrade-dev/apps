@@ -89,3 +89,15 @@ Segurança: o token do TLC tem acesso de serviço aos dados do administrador. Fi
 Mais difícil do que parecia: a primeira leitura faz 8 chamadas à API (~6 s); por isso o cache de 60 s com deduplicação e o skeleton na navegação.
 
 Mesmo estilo nas demais páginas (2026-12-06): `PageHeader` (sobretítulo + título Montserrat), lista e ficha de produtores em cartões, tabela com cabeçalho em caixa-alta, busca arredondada, estados vazio/carregando/não encontrado. Verificado: typecheck, 105 testes, build, axe 0 violações (claro/escuro, 390/1440), sem rolagem horizontal. As telas ainda em construção (Rotas, Mapa, Envios, Usuários, Auditoria, Configurações) usam o mesmo cartão e ganham conteúdo nos marcos M2 em diante.
+
+## Revisão de design e UX (2026-12-06)
+
+Revisão com telas reais em 1440 e 390 px, claro e escuro. Mudanças:
+- **Erro de leitura corrigido:** rota com saída prevista para mais tarde (ex.: 23:00) aparecia como "Sem saída" em vermelho. Agora é "Aguardando" até passar do horário + 30 min. O resumo do hero diz quantas estão atrasadas sem saída e quantas aguardam.
+- Linha inteira vermelha na tabela removida (só a etiqueta de situação carrega a cor).
+- Celular: tabela de saídas vira lista de cartões (antes cortava "Atrasada 50…"), indicadores em 2 colunas, logo sem quebrar, botão do SmartQuestion só com ícone.
+- Menu lateral mais largo (o rótulo "Configurações" não cabe em 96 px).
+- Nome "SmartQuestion" em todos os textos da tela (botões, conversa, avisos).
+- Entrar e abrir o painel: nova moldura de marca (faixa navy + cartão, passos numerados, botão para abrir o bot).
+- Verificação: typecheck, testes, build, axe 0 violações (claro/escuro, 390/1440, incluindo login e entrar), sem rolagem horizontal.
+Pendente do design: a "nova logo" não chegou; a tela usa os arquivos do manual em `public/brand/`. Trocar é substituir os PNG (ou um SVG) e rodar o build.

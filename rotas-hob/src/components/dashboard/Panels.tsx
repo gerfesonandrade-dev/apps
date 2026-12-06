@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, CheckCheck, Clock, Fuel, LifeBuoy, Loader2, Truck, XCircle, ArrowUp } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCheck, Clock, Fuel, Hourglass, LifeBuoy, Loader2, Truck, XCircle, ArrowUp } from 'lucide-react';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/StatusChip';
@@ -8,7 +8,7 @@ import { liters, nf, relHours, timeOf } from './format';
 import { ProgressRing } from './ProgressRing';
 
 export function TripChip({ r }: { r: RouteRow }) {
-  if (r.status === 'sem_saida') return <Chip tone="bad" icon={XCircle}>Sem saída</Chip>;
+  if (r.status === 'sem_saida') return r.overdue ? <Chip tone="bad" icon={XCircle}>Sem saída</Chip> : <Chip tone="neutral" icon={Hourglass}>Aguardando</Chip>;
   if (r.status === 'finalizada') return <Chip tone="ok" icon={CheckCheck}>Finalizada</Chip>;
   if (r.status === 'conferir') return <Chip tone="warn" icon={AlertTriangle}>Conferir</Chip>;
   return <Chip tone="accent" icon={Loader2}>Em curso</Chip>;
@@ -25,8 +25,8 @@ export function PunctualChip({ r }: { r: RouteRow }) {
 
 function Stat({ icon: Icon, label, value, detail }: { icon: typeof Truck; label: string; value: string; detail?: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-surface-raised p-4 shadow-soft">
-      <span className="flex h-11 w-11 flex-none items-center justify-center rounded-lg bg-accent-subtle text-on-accent-subtle"><Icon aria-hidden size={22} /></span>
+    <div className="flex flex-col gap-2 rounded-xl bg-surface-raised p-4 shadow-soft sm:flex-row sm:items-center sm:gap-3">
+      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-accent-subtle text-on-accent-subtle sm:h-11 sm:w-11"><Icon aria-hidden size={22} /></span>
       <div className="min-w-0">
         <div className="text-xs font-medium text-text-muted">{label}</div>
         <div className="text-lg font-bold tabular-nums leading-tight">{value}</div>
@@ -34,6 +34,16 @@ function Stat({ icon: Icon, label, value, detail }: { icon: typeof Truck; label:
       </div>
     </div>
   );
+}
+
+function departureNote(s: Snapshot) {
+  const { overdue, waiting } = s.counts;
+  const pl = (n: number) => `${n} rota${n > 1 ? 's' : ''}`;
+  if (overdue === 0 && waiting === 0) return 'Todas as rotas já saíram.';
+  const parts: string[] = [];
+  if (overdue > 0) parts.push(`${pl(overdue)} sem saída registrada depois do horário`);
+  if (waiting > 0) parts.push(`${pl(waiting)} aguardando o horário de saída`);
+  return `${parts.join(' e ')}.`;
 }
 
 export function Hero({ s, canChat }: { s: Snapshot; canChat: boolean }) {
@@ -45,10 +55,10 @@ export function Hero({ s, canChat }: { s: Snapshot; canChat: boolean }) {
         <p className="m-0 text-xs font-semibold uppercase tracking-wide opacity-80">Fechamento parcial · dia {s.planningDay}</p>
         <h2 id="hero-t" className="m-0 mt-1 font-display text-xl">{nf.format(s.totals.collected)} de {nf.format(s.totals.producers)} coletados</h2>
         <p className="m-0 mt-1 text-sm opacity-90">
-          Faltam {nf.format(left)} produtores. {s.counts.notDeparted > 0 ? `${s.counts.notDeparted} rota${s.counts.notDeparted > 1 ? 's' : ''} ainda sem saída registrada.` : 'Todas as rotas já saíram.'}
+          Faltam {nf.format(left)} produtores. {departureNote(s)}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {canChat && <OpenChatButton prefill="Quantos % já coletamos hoje?">Iniciar conversa com a TLC</OpenChatButton>}
+          {canChat && <OpenChatButton prefill="Quantos % já coletamos hoje?">Conversar com o SmartQuestion</OpenChatButton>}
           <Link href="/produtores" className="inline-flex min-h-touch items-center rounded-md border border-on-hero px-4 text-sm font-semibold hover:underline">Ver produtores</Link>
         </div>
       </div>
@@ -59,7 +69,7 @@ export function Hero({ s, canChat }: { s: Snapshot; canChat: boolean }) {
 export function StatRow({ s }: { s: Snapshot }) {
   const delayed = s.counts.late;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4">
       <Stat icon={Truck} label="Rotas que saíram" value={`${s.counts.departed} de ${s.counts.planned}`} detail={`${s.counts.inProgress} em curso · ${s.counts.finished} finalizadas`} />
       <Stat icon={Clock} label="Saídas atrasadas" value={String(delayed)} detail={`${s.counts.early} antecipadas · ${s.counts.onTime} no horário`} />
       {s.volume.collectedL !== undefined ? (
@@ -75,7 +85,23 @@ export function StatRow({ s }: { s: Snapshot }) {
 export function RoutesTable({ s }: { s: Snapshot }) {
   return (
     <Card title="Saída de rotas" id="rotas" action={<span className="text-xs text-text-muted">{s.counts.departed} de {s.counts.planned} saíram</span>}>
-      <div className="overflow-x-auto" role="region" aria-label="Tabela de saída de rotas, role para o lado se precisar" tabIndex={0}>
+      <ul aria-label="Saída de rotas de hoje" className="m-0 list-none space-y-3 p-0 md:hidden">
+        {s.routes.map((r) => (
+          <li key={r.route} className="rounded-lg bg-surface p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold tabular-nums">{r.route}</span>
+              <TripChip r={r} />
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+              <span>Previsto <span className="font-semibold tabular-nums text-text">{r.plannedDeparture}</span></span>
+              <span>Saída <span className="font-semibold tabular-nums text-text">{r.departedAt ?? '—'}</span></span>
+              {r.vehicle && <span className="font-mono">{r.vehicle}</span>}
+            </div>
+            {r.punctuality && <div className="mt-2"><PunctualChip r={r} /></div>}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block" role="region" aria-label="Tabela de saída de rotas, role para o lado se precisar" tabIndex={0}>
         <table className="w-full min-w-[620px] text-sm">
           <caption className="sr-only">Saída de rotas de hoje: previsto, saída real, situação e veículo</caption>
           <thead>
@@ -91,7 +117,7 @@ export function RoutesTable({ s }: { s: Snapshot }) {
           </thead>
           <tbody>
             {s.routes.map((r) => (
-              <tr key={r.route} className={`border-b border-border last:border-0 ${r.status === 'sem_saida' ? 'bg-danger-subtle' : ''}`}>
+              <tr key={r.route} className="border-b border-border last:border-0">
                 <th scope="row" className="py-2.5 pr-3 text-left font-semibold tabular-nums">{r.route}</th>
                 <td className="py-2.5 pr-3 tabular-nums">{r.plannedDeparture}</td>
                 <td className="py-2.5 pr-3 tabular-nums">{r.departedAt ?? '—'}</td>
@@ -162,7 +188,7 @@ export function PcNc({ s }: { s: Snapshot }) {
         <div><h3 className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Não coletas</h3><AttList rows={s.nc} kind="NC" reasons={s.reasonsAvailable} /></div>
         {!s.reasonsAvailable && (s.pc.length > 0 || s.nc.length > 0) && (
           <p className="m-0 rounded-md bg-warning-subtle px-3 py-2 text-xs text-on-warning-subtle">
-            O TLC ainda não envia o motivo de PC e NC. Ele aparece aqui assim que a API passar a entregá-lo.
+            O SmartQuestion ainda não envia o motivo de PC e NC. Ele aparece aqui assim que a API passar a entregá-lo.
           </p>
         )}
       </div>
@@ -173,7 +199,7 @@ export function PcNc({ s }: { s: Snapshot }) {
 export function Over48({ s }: { s: Snapshot }) {
   const rows: PendingRow[] = s.over48;
   return (
-    <Card title="Produtores sem coleta há 48 h ou mais" id="o48" action={<span className="text-xs font-semibold tabular-nums">{s.over48Total}</span>}>
+    <Card title="Sem coleta há 48 h ou mais" id="o48" action={<span className="text-xs font-semibold tabular-nums">{s.over48Total}</span>}>
       {rows.length === 0 ? <Empty>Ninguém passou de 48 h sem coleta.</Empty> : (
         <ul className="m-0 list-none space-y-3 p-0">
           {rows.map((p) => (
@@ -230,7 +256,7 @@ export function OnRoute({ s }: { s: Snapshot }) {
           ))}
         </ul>
       )}
-      {s.onRoute.length > 0 && !s.onRoute.some((r) => r.driver) && <p className="m-0 mt-3 text-xs text-text-muted">O TLC informou só o veículo, sem o nome do motorista.</p>}
+      {s.onRoute.length > 0 && !s.onRoute.some((r) => r.driver) && <p className="m-0 mt-3 text-xs text-text-muted">O SmartQuestion informou só o veículo, sem o nome do motorista.</p>}
     </Card>
   );
 }

@@ -24,6 +24,10 @@ describe('indicadores do painel', () => {
     expect(s.counts.departed).toBe(5);
     expect(s.counts.notDeparted).toBe(3);
     expect(s.routes.find((r) => r.route === '55018 D')?.status).toBe('sem_saida');
+    // 55018 D é das 23:00: antes do horário ela só está aguardando, não atrasada
+    expect(s.routes.find((r) => r.route === '55018 D')?.overdue).toBe(false);
+    expect(s.routes.find((r) => r.route === '55005 D')?.overdue).toBe(true);
+    expect(s.counts.waiting + s.counts.overdue).toBe(s.counts.notDeparted);
     expect(s.counts.late).toBe(1); // 55003 saiu 08:20 para 07:30? 50 min
     expect(s.routes.find((r) => r.route === '55003 D')?.punctuality).toBe('atrasada');
     expect(s.routes.find((r) => r.route === '55014 D')?.punctuality).toBe('antecipada');
