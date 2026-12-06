@@ -8,6 +8,7 @@ import { DataTable, type Column } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/Button';
 import { SearchField } from '@/components/ui/SearchField';
+import { Alert } from '@/components/ui/Alert';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
 
@@ -16,9 +17,9 @@ const PER_PAGE = 20;
 
 type Row = { id: string; code: string; name: string };
 
-export default async function Produtores({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+export default async function Produtores({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; ok?: string }> }) {
   await requirePanelUser();
-  const { q = '', page = '1' } = await searchParams;
+  const { q = '', page = '1', ok } = await searchParams;
   const n = Math.max(1, Number.parseInt(page, 10) || 1);
   const data = getData();
   const query = q.trim();
@@ -35,6 +36,7 @@ export default async function Produtores({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Cadastro" title="Produtores" />
+      {ok === 'apagado' && <div className="mb-4"><Alert variant="success">Produtor apagado. O código ficou na lista de bloqueio e os KML de rota guardados foram reescritos.</Alert></div>}
       <Card className="mb-4">
         <SearchField action="/produtores" label="Buscar produtor" defaultValue={query} placeholder="Código ou nome" />
         <p className="mb-0 mt-3 text-sm text-text-muted" aria-live="polite">

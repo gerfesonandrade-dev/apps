@@ -348,6 +348,32 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     }
   });
 
+  // ---------- LGPD: apagar produtor ----------
+  await test('LG-N1', 'perfil consulta não vê o card de apagar; código errado não apaga nada', async () => {
+    const ctx = await ctxFor(S.consulta); const C = await watched(ctx);
+    await go(C, '/produtores?q=1200030001'); await C.locator('a', { hasText: 'img src' }).first().click(); await C.waitForSelector('h1');
+    ok(!(await C.getByText('Apagar a pedido do titular').count()), 'consulta viu o card de apagar');
+    await ctx.close();
+    await go(A, '/produtores?q=1200030001'); await A.locator('a', { hasText: 'img src' }).first().click(); await A.waitForSelector('h1'); await hydrated(A);
+    await A.getByText('Apagar este produtor').click();
+    await A.locator('input[name=codigo]').evaluate((i) => i.removeAttribute('pattern'));
+    await A.fill('input[name=codigo]', '1200030002'); await click(A, 'Apagar definitivamente');
+    await A.waitForURL(/erro=confirmacao/);
+    ok(await A.getByText('Nada foi apagado').count(), 'sem a mensagem de código errado');
+    await go(A, '/produtores?q=1200030001'); ok(await A.locator('a', { hasText: 'img src' }).count(), 'apagou com código errado');
+  });
+  await test('LG-H1', 'apagar com o código certo: some da busca, vai para a lista de bloqueio e a tela avisa', async () => {
+    await go(A, '/produtores?q=1200030001'); await A.locator('a', { hasText: 'img src' }).first().click(); await A.waitForSelector('h1'); await hydrated(A);
+    await axeOk(A);
+    await A.getByText('Apagar este produtor').click();
+    await A.fill('input[name=codigo]', '1200030001'); await click(A, 'Apagar definitivamente');
+    await A.waitForURL(/ok=apagado/);
+    await A.getByText('Produtor apagado').waitFor({ timeout: 10000 }).catch(() => { throw new Error('sem aviso de sucesso'); });
+    await go(A, '/produtores?q=1200030001'); ok(!(await A.locator('a', { hasText: 'img src' }).count()), 'ainda aparece na busca');
+    const mapa = await admin.request.get(BASE + '/mapa'); ok(mapa.status() < 500, 'mapa quebrou');
+    clean(A);
+  });
+
   await admin.close();
   await browser.close();
 

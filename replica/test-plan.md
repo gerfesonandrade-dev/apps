@@ -1,6 +1,6 @@
 # Plano de testes: ROTAS HOB
 
-Build: dd8be70 + correção do 404 (ver git log)  Data: 2026-12-06  Env: local, Postgres 16 + PostGIS, dados fictícios
+Build: bbfcd3c  Data: 2026-12-06  Env: local, Postgres 16 + PostGIS, dados fictícios
 
 Como rodar: `npm test` (vitest; com `TEST_DATABASE_URL` roda também os testes de banco) e `npm run e2e` (Playwright no painel real, precisa de
 servidor em pé e do banco semeado; ver o cabeçalho de `rotas-hob/e2e/painel.e2e.cjs`). **Resultado atual: 231 vitest + 27 e2e, todos passando.**

@@ -176,3 +176,15 @@ Plano em `replica/test-plan.md` (fluxos F01 a F07 do recon, mais transversais) e
 Resultado: 231 testes vitest e 27 e2e passando. Bugs: 1 novo achado pelo e2e (404 padrão em inglês e sem estilo, S3, corrigido) e 4 achados antes e registrados (memória devolvia referência, botão sm de 64 px, ZIP com milhares de arquivos, linhas trocadas no features.csv). Um furo do plano: o segredo do webhook do Telegram não tinha teste; agora tem. Nenhum S1 ou S2 aberto.
 
 Não testado, por depender do que o ambiente não tem: Telegram real, Supabase real com RLS, tiles do OpenStreetMap, leitor de tela, rede lenta, KML real de rotas e de produtores.
+
+## Apagar produtor a pedido do titular (LGPD) (2026-12-06)
+
+Achado ao preparar a política de privacidade: a função `hob_erase_producer` só **marcava** os KML de rota para reescrita e nada reescrevia; não havia tela para apagar; a conferência de envios, os avisos e a busca digitada guardavam nome e código; e o trajeto planejado seguia passando pela coordenada da casa. Registrado como BUG-006 (S1, corrigido).
+
+Agora, na ficha do produtor, o administrador abre "Apagar este produtor…", digita o código e confirma. Numa transação só: remove o cadastro (e em cascata coordenadas e retratos), anonimiza as paradas (inclusive as sem ligação), apaga das conferências e dos avisos o que mostrava nome e coordenada, apaga as buscas digitadas com o código ou o nome, reescreve os KML de rota guardados sem o Placemark dele **e sem o vértice do trajeto que passa pela casa** (também na coluna `track`), e põe o código na lista de bloqueio. Uma rota reenviada depois já nasce sem ele. A auditoria guarda só um hash curto do código. A limpeza diária reescreve o que ainda estiver marcado (rede de segurança).
+
+Trade-off: o trajeto fica sem o ponto da casa, então a linha desenhada pula esse trecho (reta entre os vizinhos). Preferi isso a manter a coordenada exata.
+
+Fora do alcance do código: cópias do arquivo original no Storage (saem ao aplicar ou em 7 dias) e backups do provedor; isso vai na política de privacidade.
+
+Verificação: 238 testes vitest com banco, typecheck, build, 29 casos e2e (inclui apagar com código errado e com o certo, perfil consulta sem o card, axe).

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
 import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
 import { diff } from './settings-diff';
+import { scrubPendingRoutes } from '../import/erase';
 import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
@@ -393,7 +394,9 @@ export class PostgresData implements DataLayer {
       ) select count(*) as n from d`;
     const uploads = Number(b!.n);
     if (uploads > 0) await this.audit(null, 'importacao.expirar', 'import_batches', undefined, { envios: uploads });
-    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n), uploads };
+    // rede de segurança do apagamento (LGPD): o apagamento já reescreve na hora; isto pega o que sobrar marcado
+    const scrubbed = await this.sql.begin((tx) => scrubPendingRoutes(tx as unknown as postgres.Sql));
+    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n), uploads, scrubbed };
   }
 
   // ---- auditoria

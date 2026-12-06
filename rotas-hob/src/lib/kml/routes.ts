@@ -280,3 +280,32 @@ export function scrubProducers(xml: string, codes: ReadonlySet<string>): { xml: 
   });
   return { xml: out, removed };
 }
+
+export interface GeoPoint { lat: number; lon: number }
+const NEAR = 1e-6; // ~0,1 m: o trajeto é gravado com a mesma coordenada da parada
+
+export const nearAny = (lat: number, lon: number, pts: readonly GeoPoint[]) =>
+  pts.some((p) => Math.abs(p.lat - lat) <= NEAR && Math.abs(p.lon - lon) <= NEAR);
+
+/**
+ * Tira do(s) LineString do KML os vértices que coincidem com a casa de um produtor apagado:
+ * o trajeto planejado passa por ela e a coordenada não pode sobrar ali. O resto do caminho fica.
+ */
+export function scrubTrackPoints(xml: string, pts: readonly GeoPoint[]): { xml: string; removed: number } {
+  if (!pts.length) return { xml, removed: 0 };
+  let removed = 0;
+  const out = xml.replace(/<LineString\b[\s\S]*?<\/LineString>/g, (ls) =>
+    ls.replace(/(<coordinates>)([\s\S]*?)(<\/coordinates>)/g, (_m, a: string, body: string, b: string) => {
+      const keep = body.trim().split(/\s+/).filter((tok) => {
+        const [lon, lat] = tok.split(',').map(Number);
+        if (lon !== undefined && lat !== undefined && Number.isFinite(lon) && Number.isFinite(lat) && nearAny(lat, lon, pts)) {
+          removed += 1;
+          return false;
+        }
+        return true;
+      });
+      return `${a}${keep.join(' ')}${b}`;
+    }),
+  );
+  return { xml: out, removed };
+}

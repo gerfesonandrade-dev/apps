@@ -1,7 +1,7 @@
 # Bugs: ROTAS HOB
 
 Só o que foi reproduzido. Gravidade: S1 perda de dado ou furo de segurança; S2 função quebrada sem contorno; S3 quebrado com contorno ou visivelmente errado; S4 cosmético.
-**Nenhum S1 aberto. Nenhum bug aberto.**
+**Nenhum S1 aberto. Nenhum bug aberto.** (BUG-006, S1, achado e corrigido.)
 
 ### BUG-001: 404 padrão do Next, em inglês e sem estilo, em rota e envio inexistentes
 
@@ -18,7 +18,7 @@ Expected: tela em português, no estilo do painel, com saída para o início (co
 Actual: "404 | This page could not be found." do Next, em inglês, sem o estilo.
 Evidence: e2e AC-N6 falhava com o texto da página.
 Suspected cause: só `produtores/[id]` tinha `not-found.tsx`.
-Status: fixed (teste e2e escrito antes; `not-found.tsx` no grupo do painel e na raiz)
+Status: fixed in bbfcd3c (teste e2e escrito antes; `not-found.tsx` no grupo do painel e na raiz)
 
 ### BUG-002: camada de memória devolvia o objeto de usuário armazenado
 
@@ -80,6 +80,23 @@ Expected: Mapa geral (F-048) feito; Auditoria (F-046) ainda pendente naquele mom
 Actual: o texto "feito" foi para a linha da Auditoria.
 Suspected cause: substituição de texto pegou a primeira ocorrência de "marco M3 a M5".
 Status: fixed in 0412b14
+
+### BUG-006: apagar produtor (LGPD) não chegava a apagar tudo
+
+- Severity: S1 (o titular pede para apagar e o dado continua guardado)
+- Flow / case: privacidade (F-056), achado ao preparar a política de privacidade
+- Screen: ficha do produtor; download do KML da rota
+- Build: antes da correção
+
+Steps
+1. Importar rotas e produtores; chamar `hob_erase_producer` para um produtor.
+2. Baixar o KML da rota dele; olhar `import_changes`, `import_issues`, `search_log` e a linha do trajeto.
+
+Expected: nome e coordenada do produtor não sobram em lugar nenhum.
+Actual: a função do banco só marcava o KML da rota para reescrita (`needs_scrub`) e nada reescrevia; não havia tela nem comando para apagar; a conferência de envios antigos, os avisos e a busca digitada guardavam nome e código; paradas sem ligação (produtor que ainda não existia na importação) mantinham o nome; o trajeto planejado seguia passando pela coordenada da casa, no KML e na coluna `track`.
+Evidence: `tests/erase.test.ts` (7 casos, com Postgres): falhava em "KML não tem mais a coordenada" antes da limpeza do trajeto.
+Suspected cause: a rotina de reescrita nunca foi escrita; só o marcador existia.
+Status: fixed (erase.ts: reescreve KML guardado, tira o vértice do trajeto e da coluna `track`, anonimiza paradas soltas, apaga conferências e buscas; ficha do produtor com card de administrador e confirmação digitando o código; E2E LG-N1/LG-H1). Resta fora do banco: cópias do arquivo original no Storage (apagadas ao aplicar ou em 7 dias) e backups do provedor.
 
 ## A conferir (não reproduzido)
 

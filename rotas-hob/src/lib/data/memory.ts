@@ -301,7 +301,7 @@ export class MemoryData implements DataLayer {
     for (const [k, v] of this.sessions) if (v.expiresAt < t) { this.sessions.delete(k); sessions++; }
     const before = this.searches.length;
     this.searches = this.searches.filter((s) => s.at >= t - 90 * 86_400_000);
-    return { updates: 0, tokens, sessions, searches: before - this.searches.length, uploads: 0 };
+    return { updates: 0, tokens, sessions, searches: before - this.searches.length, uploads: 0, scrubbed: 0 };
   }
 
   // ---- auditoria

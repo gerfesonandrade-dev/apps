@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { scrubProducers } from '../kml/routes';
+import { nearAny, scrubProducers, scrubTrackPoints } from '../kml/routes';
 import type { ParseIssue, RouteInput } from '../data/types';
 
 type Sql = postgres.Sql;
@@ -206,7 +206,11 @@ export async function applyRoutes(tx: Sql, batchId: string, routes: RouteInput[]
     }
 
     const scrub = scrubProducers(r.kmlXml, erased);
-    const validTrack = r.track && r.track.length >= 2 && r.track.every((c) => c.valid) ? r.track : null;
+    // o trajeto passa pela casa do produtor apagado: o vértice sai do KML guardado e da linha
+    const erasedPts = r.stops.filter((s) => s.kind === 'produtor' && s.code && erased.has(s.code) && s.coord).map((s) => s.coord!);
+    if (erasedPts.length) scrub.xml = scrubTrackPoints(scrub.xml, erasedPts).xml;
+    const trackPts = r.track && erasedPts.length ? r.track.filter((c) => !nearAny(c.lat, c.lon, erasedPts)) : r.track;
+    const validTrack = trackPts && trackPts.length >= 2 && trackPts.every((c) => c.valid) ? trackPts : null;
     const wkt = validTrack ? `LINESTRING(${validTrack.map((c) => `${c.lon} ${c.lat}`).join(',')})` : null;
     const [ver] = await tx<Row[]>`
       insert into route_versions (route_id, batch_id, planned_at, ended_at, distance_km, track, kml_xml, kml_sha256, needs_scrub)
@@ -226,7 +230,7 @@ export async function applyRoutes(tx: Sql, batchId: string, routes: RouteInput[]
         route_version_id: versionId, seq: s.seq, kind: s.kind,
         producer_id: pid, support_point_id: spid,
         name_raw: isErased ? 'PRODUTOR REMOVIDO' : s.nameRaw,
-        lat: s.coord?.lat ?? null, lon: s.coord?.lon ?? null,
+        lat: isErased ? null : (s.coord?.lat ?? null), lon: isErased ? null : (s.coord?.lon ?? null),
       });
       if (pid && s.coord) {
         const [loc] = await tx<Row[]>`
