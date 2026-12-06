@@ -1,38 +1,72 @@
 import type { Metadata } from 'next';
+import { Hero, LastCollections, OnRoute, Over48, PcNc, RoutesTable, SosActions, StatRow } from '@/components/dashboard/Panels';
+import { dayOf, timeOf } from '@/components/dashboard/format';
 import { Alert } from '@/components/ui/Alert';
-import { StatTile } from '@/components/ui/StatTile';
-import { fmtDate, ageInDays, STALE_DAYS } from '@/lib/bot/format';
+import { Card } from '@/components/ui/Card';
+import { fmtDate } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
+import { getSnapshot } from '@/lib/tlc/client';
 
 export const metadata: Metadata = { title: 'Início' };
+export const dynamic = 'force-dynamic';
 
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
-  await requirePanelUser();
-  const s = await getData().stats();
-  const age = ageInDays(s.dataAsOf, Date.now());
-  const date = fmtDate(s.dataAsOf);
-  const stale = age !== undefined && age > STALE_DAYS;
+  const user = await requirePanelUser();
+  const [res, stats] = await Promise.all([getSnapshot(), getData().stats()]);
+  const first = user.displayName.split(' ')[0];
+  const base = fmtDate(stats.dataAsOf);
+
   return (
     <>
-      <h1 className="mb-4 font-display text-xl">Início</h1>
-      {erro === 'permissao' && (
-        <div className="mb-4"><Alert variant="warning" title="Sem permissão.">Essa tela é só para administradores.</Alert></div>
-      )}
-      {date ? (
-        <Alert variant={stale ? 'warning' : 'info'} title={stale ? `Dados com ${age} dias.` : `Dados de ${date}.`}>
-          {stale ? 'Envie um novo export do SmartQuestion.' : 'Último envio aplicado.'}
-        </Alert>
-      ) : (
-        <Alert variant="warning" title="Ainda não há dados.">Envie o primeiro arquivo de produtores ou rotas.</Alert>
-      )}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Produtores ativos" value={String(s.producers)} detail={`${s.producersWithoutValidLocation} sem coordenada válida`} />
-        <StatTile label="Rotas vigentes" value={s.routes ? String(s.routes) : '—'} detail={s.routes ? undefined : 'rotas chegam no marco M2'} />
-        <StatTile label="Último envio" value={date ?? '—'} />
-        <StatTile label="Idade dos dados" value={age === undefined ? '—' : age === 0 ? 'hoje' : `${age} ${age === 1 ? 'dia' : 'dias'}`} detail={stale ? 'desatualizado' : 'atualizado'} />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="m-0 text-sm text-text-muted">Olá, {first}</p>
+          <h1 className="m-0 font-display text-xl">Operação de hoje</h1>
+        </div>
+        {res.state === 'ok' && (
+          <p className="m-0 text-sm text-text-muted">
+            {dayOf(res.snapshot.date)} · SmartQuestion lido até {timeOf(res.snapshot.referenceAt)}
+          </p>
+        )}
       </div>
+
+      {erro === 'permissao' && <div className="mb-4"><Alert variant="warning" title="Sem permissão.">Essa tela é só para administradores.</Alert></div>}
+
+      {res.state === 'off' && (
+        <Card><Alert variant="warning" title="TLC não configurada.">Defina TLC_API_TOKEN no servidor para ver a operação do dia aqui.</Alert></Card>
+      )}
+      {res.state === 'error' && (
+        <Alert variant="error" title="Não consegui ler o TLC agora.">{res.message}. O painel tenta de novo a cada abertura.</Alert>
+      )}
+
+      {res.state === 'ok' && (
+        <div className="space-y-4">
+          {res.demo && <Alert variant="warning" title="Dados de demonstração.">Sem TLC_API_TOKEN, o painel usa números fictícios.</Alert>}
+          {res.snapshot.stale && <Alert variant="warning" title="Dados do TLC desatualizados.">A última leitura do SmartQuestion está antiga. Confira a extensão.</Alert>}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0 space-y-4">
+              <Hero s={res.snapshot} canChat={user.role === 'admin'} />
+              <StatRow s={res.snapshot} />
+              <RoutesTable s={res.snapshot} />
+              <div className="grid gap-4 lg:grid-cols-2">
+                <LastCollections s={res.snapshot} />
+                <PcNc s={res.snapshot} />
+              </div>
+            </div>
+            <div className="min-w-0 space-y-4">
+              <Over48 s={res.snapshot} />
+              <OnRoute s={res.snapshot} />
+              <SosActions s={res.snapshot} canChat={user.role === 'admin'} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <p className="mb-0 mt-6 text-xs text-text-muted">
+        Cadastro de produtores: {stats.producers} ativos{base ? `, dados de ${base}` : ''}. Rotas, coletas e saídas vêm do TLC (SmartQuestion).
+      </p>
     </>
   );
 }

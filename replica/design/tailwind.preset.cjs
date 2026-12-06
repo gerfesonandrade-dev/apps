@@ -32,7 +32,9 @@ module.exports = {
         "map-stop": "var(--color-map-stop)",
         "map-support": "var(--color-map-support)",
         "map-invalid": "var(--color-map-invalid)",
-        "on-map-marker": "var(--color-on-map-marker)"
+        "on-map-marker": "var(--color-on-map-marker)",
+        "hero-bg": "var(--color-hero-bg)",
+        "on-hero": "var(--color-on-hero)"
       },
       "fontFamily": {
         "sans": [
@@ -96,11 +98,13 @@ module.exports = {
         "sm": "var(--radius-sm)",
         "md": "var(--radius-md)",
         "lg": "var(--radius-lg)",
-        "pill": "var(--radius-pill)"
+        "pill": "var(--radius-pill)",
+        "xl": "var(--radius-xl)"
       },
       "boxShadow": {
         "card": "var(--shadow-card)",
-        "pop": "var(--shadow-pop)"
+        "pop": "var(--shadow-pop)",
+        "soft": "var(--shadow-soft)"
       },
       "spacing": {
         "0": "var(--space-0)",

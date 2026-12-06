@@ -73,3 +73,17 @@ Pendências da marca:
 Camada Postgres, migrações, importador de produtores, login do painel pelo Telegram, limpeza diária e testes de RLS. Detalhes, decisões e o que depende de você em `replica/backend.md`. Verificação: 90 testes (com banco), typecheck, build, `npm audit` sem vulnerabilidades, fluxo completo do painel num servidor real com Postgres real (link de uso único, cookie, perfis, revogação, saída).
 
 Mais difícil do que parecia: o stub local do Supabase. Sem os privilégios padrão e o uso do schema `extensions`, os testes de RLS falhavam por motivos que não existem no Supabase de verdade. Isso fica anotado como risco: rodar a suíte no banco real do Supabase fecha a dúvida.
+
+## Painel de operação (2026-12-06)
+
+Início redesenhado conforme as referências: menu lateral em trilho, busca no topo, hero com % coletado, saídas de rota com pontualidade, últimas coletas, PC e NC do dia, produtores 48h+, SOS e ações, volume médio e veículos em rota. Dados reais do SmartQuestion (API v1.24.x) via servidor, com cache de 60 s; conferido contra `/saidas` e o assistente.
+
+Conversa com o assistente do TLC em gaveta: só admin, só leitura (lista fechada de comandos, nunca envia `confirmado`, descarta botões que alteram dados, 20 msgs/min, mesma origem).
+
+Verificação: typecheck, testes, build, axe 0 violações (claro/escuro, 390 e 1440, com a gaveta aberta), sem erro de console.
+
+Lacunas (dependem da API do TLC): motivo de PC/NC não é enviado; só placas (sem nome de motorista); sem litros coletados (usa volume programado e média por produtor). A tela já mostra o motivo quando o campo `motivo`/`reason`/`justificativa` passar a vir.
+
+Segurança: o token do TLC tem acesso de serviço aos dados do administrador. Fica só no servidor (`TLC_API_TOKEN`).
+
+Mais difícil do que parecia: a primeira leitura faz 8 chamadas à API (~6 s); por isso o cache de 60 s com deduplicação e o skeleton na navegação.

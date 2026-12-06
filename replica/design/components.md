@@ -154,6 +154,27 @@ Map (MapLibre + MapTiler)
 
 ThemeToggle
   opções      sistema (padrão), claro, escuro; guarda a escolha no navegador
+
+Card
+  superfície  bg surface, borda sutil, radius xl (24), shadow soft; título opcional com ação à direita
+  hero        fundo hero-bg (navy) e texto on-hero nos dois temas; é o único bloco escuro da página
+
+AppShell (painel)
+  trilho      96 px fixo à esquerda: logo, itens com ícone e rótulo de 12 px; no celular vira menu
+  barra topo  busca rápida de produtor (role=search), botão da conversa SmartQuestion (só admin), usuário e Sair
+  a11y        nav com aria-current, foco visível, banner de prévia só em modo prévia
+
+Painéis do Início (components/dashboard)
+  Hero            percentual coletado com ProgressRing, "N de M coletados", hora de leitura do SmartQuestion
+  StatRow         saídas, atrasadas, volume programado e média por produtor, sem coleta há 48 h
+  RoutesTable     rota, placa, saída prevista x real, chip de pontualidade (±30 min); rolagem com foco
+  LastCollections, PcNc, Over48, OnRoute, SosActions
+  estados         sem conexão (off), erro, demonstração (fixtures), dado velho; skeleton em loading.tsx
+  lacuna          PC/NC mostram "Motivo:" assim que a API enviar motivo; hoje a tela avisa que não vem
+
+TlcChat
+  diálogo         role=dialog, foco no campo, Esc fecha, histórico em role=log
+  segurança       só admin, só comandos de leitura (lista fechada), botões que alteram dados são descartados
 ```
 
 ## Telas e os componentes que usam

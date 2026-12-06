@@ -27,6 +27,17 @@ const TONE = {
 } as const;
 
 export type Status = keyof typeof MAP;
+export type Tone = keyof typeof TONE;
+
+/** Chip livre (ícone + texto) para estados que não são do ciclo de envio, como rota em curso. */
+export function Chip({ tone, icon: Icon, children }: { tone: Tone; icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium ${TONE[tone]}`}>
+      <Icon aria-hidden size={14} />
+      {children}
+    </span>
+  );
+}
 
 export function StatusChip({ status }: { status: Status }) {
   const { tone, icon: Icon } = MAP[status];

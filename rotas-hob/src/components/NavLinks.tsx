@@ -15,10 +15,11 @@ export const NAV: { href: string; label: string; icon: LucideIcon; admin?: boole
   { href: '/config', label: 'Configurações', icon: Settings, admin: true },
 ];
 
-export function NavLinks({ isAdmin }: { isAdmin: boolean }) {
+export function NavLinks({ isAdmin, variant = 'list' }: { isAdmin: boolean; variant?: 'list' | 'rail' }) {
   const path = usePathname();
+  const rail = variant === 'rail';
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className={`m-0 flex list-none flex-col p-0 ${rail ? 'gap-1' : 'gap-1'}`}>
       {NAV.filter((n) => isAdmin || !n.admin).map(({ href, label, icon: Icon }) => {
         const active = href === '/' ? path === '/' : path.startsWith(href);
         return (
@@ -26,11 +27,13 @@ export function NavLinks({ isAdmin }: { isAdmin: boolean }) {
             <Link
               href={href}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-touch items-center gap-3 rounded-md border-l-[3px] px-3 text-sm font-medium ${
-                active ? 'border-accent bg-accent-subtle text-on-accent-subtle' : 'border-transparent text-text hover:bg-surface-raised'
-              }`}
+              className={
+                rail
+                  ? `flex min-h-touch flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-xs font-medium leading-tight ${active ? 'bg-accent-subtle text-on-accent-subtle' : 'text-text-muted hover:bg-surface hover:text-text'}`
+                  : `flex min-h-touch items-center gap-3 rounded-md border-l-[3px] px-3 text-sm font-medium ${active ? 'border-accent bg-accent-subtle text-on-accent-subtle' : 'border-transparent text-text hover:bg-surface'}`
+              }
             >
-              <Icon aria-hidden size={20} />
+              <Icon aria-hidden size={rail ? 22 : 20} />
               {label}
             </Link>
           </li>

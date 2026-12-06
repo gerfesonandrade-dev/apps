@@ -17,6 +17,8 @@ npm run dev              # painel em http://localhost:3000 (prévia, dados fict�
 | `TELEGRAM_WEBHOOK_SECRET` | segredo conferido em todo POST do webhook (`X-Telegram-Bot-Api-Secret-Token`) |
 | `BOOTSTRAP_ADMIN_CODE` | código de uso único para `/ativar` (só vale enquanto não existe admin) |
 | `PIN_PEPPER` | segredo do servidor misturado ao PIN antes do argon2id (mínimo 32 caracteres) |
+| `APP_URL` / `CRON_SECRET` | endereço público do painel (link do `/painel`) e segredo da limpeza diária |
+| `TLC_API_URL` / `TLC_API_TOKEN` | API do SmartQuestion para o Início e a conversa. Só no servidor. Sem token, produção mostra "sem conexão" (nunca dados fictícios) |
 | `HOB_PANEL_PREVIEW` | `1` mostra o painel de prévia (sem login). Não ligar em produção. |
 | `HOB_ALLOW_FAKE_DATA` | `1` permite a camada de dados em memória em produção. Só para teste. |
 

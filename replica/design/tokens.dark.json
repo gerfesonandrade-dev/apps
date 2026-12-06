@@ -29,7 +29,9 @@
     "map-stop": "#e6eef9",
     "map-support": "#f5b700",
     "map-invalid": "#ff6b6b",
-    "on-map-marker": "#0e1e31"
+    "on-map-marker": "#0e1e31",
+    "hero-bg": "#0e1e31",
+    "on-hero": "#ffffff"
   },
   "pairs": [
     [
@@ -184,6 +186,10 @@
       "accent",
       "bg",
       "ui"
+    ],
+    [
+      "on-hero",
+      "hero-bg"
     ]
   ]
 }
