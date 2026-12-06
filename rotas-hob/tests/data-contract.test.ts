@@ -313,6 +313,8 @@ describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
     it('o produtor sabe em quais rotas está', async () => {
       const maria = await first('1200000001');
       expect((await data.getProducerRoutes(maria.id)).map((x) => `${x.label}#${x.seq}`)).toEqual(['55901 D#2', '55903 R#2']);
+      // cada rota traz o id para o link do painel
+      for (const r of await data.getProducerRoutes(maria.id)) expect((await data.getRoute(r.routeId!))?.label).toBe(r.label);
     });
     it('o download traz o trecho da rota dentro de um KML válido', async () => {
       const r = (await data.listRoutes({ q: '55903' })).items[0]!;

@@ -177,7 +177,11 @@ export class MemoryData implements DataLayer {
   }
   async getProducerRoutes(id: string): Promise<ProducerRoute[]> {
     const p = this.producers.get(id);
-    return p ? [...(this.routes.get(p.code) ?? [])].sort((a, b) => a.label.localeCompare(b.label) || a.seq - b.seq) : [];
+    if (!p) return [];
+    const idOf = new Map([...this.routeStore].map(([rid, v]) => [v.detail.label, rid]));
+    return [...(this.routes.get(p.code) ?? [])]
+      .map((r) => (idOf.has(r.label) ? { ...r, routeId: idOf.get(r.label)! } : { ...r }))
+      .sort((a, b) => a.label.localeCompare(b.label) || a.seq - b.seq);
   }
   async stats(): Promise<Stats> {
     const all = [...this.producers.values()].filter((p) => p.active);

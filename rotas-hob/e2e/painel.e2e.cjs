@@ -348,6 +348,14 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     }
   });
 
+  await test('RT-H1', 'ficha do produtor lista as rotas em que ele está, com link para a rota', async () => {
+    await go(A, '/produtores?q=1200000001'); await A.locator('a[href^="/produtores/"]:not([href$="/produtores/"])').first().click(); await A.waitForSelector('h1');
+    const link = A.locator('a', { hasText: /^Rota / }).first();
+    await link.waitFor({ timeout: 10000 }).catch(() => { throw new Error('sem rotas na ficha'); });
+    await link.click(); await A.waitForURL(/\/rotas\/[0-9a-f-]{36}$/); await A.waitForSelector('h1');
+    clean(A);
+  });
+
   // ---------- LGPD: apagar produtor ----------
   await test('LG-N1', 'perfil consulta não vê o card de apagar; código errado não apaga nada', async () => {
     const ctx = await ctxFor(S.consulta); const C = await watched(ctx);

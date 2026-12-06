@@ -38,6 +38,7 @@ export default async function Produtor({ params, searchParams }: { params: Promi
   const { erro } = await searchParams;
   const p = await getData().getProducer(id);
   if (!p) notFound();
+  const routes = await getData().getProducerRoutes(p.id);
   const validCount = p.locations.filter((l) => l.valid).length;
   return (
     <>
@@ -74,6 +75,16 @@ export default async function Produtor({ params, searchParams }: { params: Promi
             ))}
           </ul>
         } />
+        <KV k="Rotas" v={routes.length ? (
+          <ul className="flex flex-col gap-1">
+            {routes.map((r) => (
+              <li key={`${r.label}#${r.seq}`}>
+                {r.routeId ? <Link href={`/rotas/${r.routeId}`} className="font-semibold underline">Rota {r.label}</Link> : <span className="font-semibold">Rota {r.label}</span>}
+                {' '}<span className="text-text-muted">· parada {r.seq}</span>
+              </li>
+            ))}
+          </ul>
+        ) : undefined} />
         <KV k="Dados de" v={fmtDate(p.dataAsOf)} />
       </dl></Card>
 

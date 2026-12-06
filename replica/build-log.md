@@ -188,3 +188,7 @@ Trade-off: o trajeto fica sem o ponto da casa, então a linha desenhada pula ess
 Fora do alcance do código: cópias do arquivo original no Storage (saem ao aplicar ou em 7 dias) e backups do provedor; isso vai na política de privacidade.
 
 Verificação: 238 testes vitest com banco, typecheck, build, 29 casos e2e (inclui apagar com código errado e com o certo, perfil consulta sem o card, axe).
+
+## Rotas do produtor na ficha do painel (2026-12-06)
+
+A ficha do produtor no painel ganhou a linha **Rotas**: cada rota vigente em que ele está, com a posição da parada e link para a rota. O bot já mostrava isso. `ProducerRoute` ganhou `routeId` (Postgres e memória), coberto no teste de contrato; novo caso e2e RT-H1. Verificação: 238 testes, tsc, build, 30 casos e2e.

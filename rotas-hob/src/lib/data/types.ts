@@ -52,6 +52,8 @@ export interface Producer extends Omit<ProducerInput, 'location'> {
 export interface ProducerRoute {
   label: string;
   seq: number;
+  /** id da rota, para o link no painel (a camada de memória só tem quando a rota foi carregada pelo envio) */
+  routeId?: string;
 }
 
 export type SupportKind = 'apoio' | 'laticinio' | 'lavador' | 'balsa' | 'garagem' | 'outro';

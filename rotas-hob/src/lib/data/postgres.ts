@@ -125,8 +125,8 @@ export class PostgresData implements DataLayer {
   async getProducerRoutes(id: string): Promise<ProducerRoute[]> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
     const rows = await this.sql<Row[]>`
-      select route_label, seq from v_producer_routes where producer_id = ${id} order by route_label, seq`;
-    return rows.map((r) => ({ label: r.route_label, seq: Number(r.seq) }));
+      select route_id, route_label, seq from v_producer_routes where producer_id = ${id} order by route_label, seq`;
+    return rows.map((r) => ({ label: r.route_label, seq: Number(r.seq), routeId: r.route_id as string }));
   }
 
   // ---- rotas (sempre a versão vigente)
