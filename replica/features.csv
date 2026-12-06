@@ -8,7 +8,7 @@ F-006,acesso,Trocar o PIN (/pin),must,B02,F02,paridade,yes,/pin zera o PIN atual
 F-007,acesso,Quem não está autorizado não consulta nada (botões antigos e downloads também),must,B01,F02,paridade,yes,"bot, testado; estado em memória até o /replica-backend"
 F-008,acesso,Autorizar e revogar usuário por ID (/autorizar /revogar /usuarios /meuid),must,B08,F05,paridade,yes,"bot, testado; estado em memória até o /replica-backend"
 F-009,acesso,Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual),should,B08,F05,melhoria,partial,o admin é avisado com o ID e usa /autorizar; falta o botão Aprovar/Recusar
-F-010,acesso,Perfis admin e consulta (só o admin escreve),should,S06,F05,melhoria,partial,perfis existem no dado e só o admin usa comandos; a tela de perfis é do M3
+F-010,acesso,Perfis admin e consulta (só o admin escreve),should,S06,F05,melhoria,yes,"tela de usuários: autorizar, revogar, perfil admin/consulta, zerar PIN (com auditoria)"
 F-011,busca,Buscar produtor por código completo,must,B03,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-012,busca,Buscar produtor por código curto,must,B03,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-013,busca,Buscar produtor por nome sem diferenciar acento,must,B03,F03,paridade,yes,"bot, testado com produtores fictícios"
@@ -37,28 +37,28 @@ F-035,dados,Arquivos ausentes de um novo envio são preservados,must,S05,F06,par
 F-036,dados,Aceitar o export combinado do SmartQuestion (várias rotas num KML),must,S03,F06,melhoria,partial,"lê o export combinado (uma pasta por rota) conforme o recon; formato dos pontos e da distância inferido, falta confirmar com o KML real"
 F-037,dados,Aceitar KMZ,should,S03,F06,paridade,yes,"KML, KMZ e ZIP com KML dentro; gzip feito pelo navegador por causa do limite de 4,5 MB da Vercel"
 F-038,dados,Rejeitar XML com entidades externas e ZIP malicioso,must,S03,F06,paridade,yes,"DOCTYPE/ENTITY recusados; ZIP com limite de arquivos, de bytes descompactados e de nome de entrada (testado com ZIP e gzip ""bomba"")"
-F-039,dados,Histórico de versões de cada rota,should,S05,F07,melhoria,partial,cada envio cria uma versão da rota e as antigas ficam; falta a tela de histórico de versões
+F-039,dados,Histórico de versões de cada rota,should,S05,F07,melhoria,yes,seção Histórico de versões na ficha da rota; arquivar volta a anterior
 F-040,dados,Aviso ao admin quando os dados passam de N dias sem atualização,could,S02,F06,melhoria,no,painel de envios: marco M3 (F-036 e F-037 entre M2 e M3)
 F-041,painel,Login do painel com e-mail e senha,must,S01,F01,paridade,yes,mudou o modo: sem e-mail e senha. /painel no bot gera link de uso único (5 min); o cookie de sessão dura 8 h (decisão registrada em backend.md)
 F-042,painel,Bloqueio após tentativas erradas e sessão segura,must,S01,F01,paridade,yes,"link de 144 bits, uso único, um link por vez, sessão em cookie httpOnly/Secure/SameSite; revogar derruba o PIN e o painel; testado contra o banco real"
 F-043,painel,"Tela de usuários (autorizar, revogar, perfil, resetar PIN)",must,S06,F05,paridade,yes,feito (M4)
-F-044,painel,Lista e ficha de produtores e rotas no painel,should,S07;S08;S09,F03,melhoria,partial,produtores e rotas (lista e ficha) prontos; o mapa é do M4
+F-044,painel,Lista e ficha de produtores e rotas no painel,should,S07;S08;S09,F03,melhoria,yes,"lista, ficha e mapa de produtores e rotas"
 F-045,painel,Comando /painel envia o link só para o administrador,should,B08,F01,paridade,yes,/painel vale para todo usuário ativo (precisa da sessão do PIN); telas de admin só para admin
 F-046,painel,"Trilha de auditoria (quem autorizou, aplicou, apagou)",should,S12,F05,melhoria,yes,feito (M4)
 F-047,painel,"Configurações (tempo do PIN, página da busca)",could,S13,F02,melhoria,yes,feito (M5)
 F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria,yes,feito (M4): pontos de produtores e rota destacada
 F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,no,marco M3 a M5
-F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria,partial,CPF nunca é lido; produtor apagado a pedido não volta e some do KML de rota ao importar; o KML de rota é guardado como veio (aviso CPF_NO_KML se houver CPF nele); apagar produtor pelo painel é do M3
+F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria,yes,"CPF nunca é lido; apagar pela ficha (admin, confirma o código) remove cadastro, KML guardado, trajeto, paradas, conferências e buscas; código em lista de bloqueio"
 F-051,dados,Comparar o lote com o que está vigente (novos / alterados / ausentes) antes de aplicar,must,S04,F06,melhoria,yes,novos / alterados / ausentes antes de aplicar
 F-052,busca,"Buscar ponto de apoio (laticínio, lavador, balsa)",should,B03,F03,melhoria,no,ainda não
-F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,melhoria,no,ainda não
+F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,melhoria,partial,"botão ""Ver no mapa"" na rota (painel); falta o link com as paradas para o bot"
 F-054,acesso,Limite de buscas por usuário,should,B03,F02,melhoria,yes,30 buscas por minuto por usuário (configurável)
 F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria,no,ainda não
-F-056,privacidade,Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor),must,S05,F06,melhoria,partial,"envio parado é apagado em 7 dias e o arquivo sai ao aplicar; Storage real e backups do provedor não testados"
+F-056,privacidade,Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor),must,S05,F06,melhoria,partial,envio parado é apagado em 7 dias e o arquivo sai ao aplicar; Storage real e backups do provedor não testados
 F-057,plataforma,Testes de referência do importador com os KML reais,must,S03,F06,melhoria,partial,"testes com fixtures fictícias; os KML reais rodam só localmente (31 produtores lidos, 0 ignorados)"
 F-058,acesso,Limitar o usuário a sub-regiões (adiado para depois da v1),could,S06,F05,melhoria,no,ainda não
 F-060,painel,"Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota)",must,S02,F06,pedido do usuário,partial,PC/NC sem motivo (a API não envia); sem nome de motorista (só placa); sem litros coletados
 F-061,painel,Menu lateral em trilho e busca rápida de produtor no topo,must,S02,F06,pedido do usuário,yes,
 F-062,painel,Conversa com o assistente SmartQuestion no painel (fechamento parcial),should,S02,F06,pedido do usuário,yes,"somente admin, comandos de leitura em lista fechada, 20 msgs/min"
-F-063,painel,Demais páginas no mesmo estilo do Início,should,S03-S13,F06,pedido do usuário,partial,"lista e ficha de produtores, telas em construção e componentes base no estilo novo; Rotas, Mapa, Envios, Usuários e Auditoria ganham o estilo ao serem construídas (M2+)"
-F-064,privacidade,"Apagar produtor a pedido do titular (LGPD): cadastro, KML de rota, trajeto, paradas, conferências e buscas",must,S05,F06,melhoria,yes,"somente admin; confirma digitando o código; código vai para a lista de bloqueio"
+F-063,painel,Demais páginas no mesmo estilo do Início,should,S03-S13,F06,pedido do usuário,yes,todas as telas do painel no mesmo estilo; axe sem violações nos casos e2e
+F-064,privacidade,"Apagar produtor a pedido do titular (LGPD): cadastro, KML de rota, trajeto, paradas, conferências e buscas",must,S05,F06,melhoria,yes,somente admin; confirma digitando o código; código vai para a lista de bloqueio
