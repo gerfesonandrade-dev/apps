@@ -2,7 +2,9 @@
 
 Nova versão do bot GS SIS (PHP + arquivos KML). Entrada: `recon.md`, `features.csv`.
 Saída: este documento e `schema.sql` (testado: aplica limpo no Postgres 16 e passou num teste
-de fumaça de busca, coordenada inválida, rota vigente única e integridade).
+de fumaça de busca, idempotência do webhook, arquivar e restaurar lote, apagar produtor,
+coordenada inválida, rota vigente única e privilégios; as funções com PostGIS ficam para testar
+no Supabase).
 
 **O que muda:** os KML deixam de ser a base de dados e viram **arquivos de importação**. Tudo
 vai para um Postgres, e a busca, a rota e o mapa passam a vir do banco. Isso elimina a
@@ -39,19 +41,29 @@ por git e Vercel, o próprio deploy é a atualização. É uma superfície de at
 
 ## 2. Banco de dados
 
-`schema.sql`, 18 tabelas, todas com `id uuid`, `created_at` e (quando muda) `updated_at`.
+`schema.sql` (v1.1), 21 tabelas, todas com `id uuid`, `created_at` e (quando muda) `updated_at`.
 
 | Grupo | Tabelas |
 | --- | --- |
 | Acesso | `app_users`, `pin_sessions`, `tg_updates`, `callback_tokens` |
 | Cadastros | `regions`, `subregions`, `supervisors` |
-| Importação | `import_batches`, `import_issues` |
-| Produtores | `producers`, `producer_locations` |
+| Importação | `import_batches`, `import_issues`, `import_changes` |
+| Produtores | `producers`, `producer_locations`, `producer_versions`, `producer_erasures` |
 | Rotas | `support_points`, `routes`, `route_versions`, `route_stops` |
 | Operação | `search_log`, `audit_log`, `app_settings` |
 
-Mais: 1 view (`v_producer_routes`) e 3 funções (`hob_search_producers`, `hob_producers_near`,
-`hob_set_current_route_version`).
+Mais: 1 view (`v_producer_routes`) e 13 funções (mais o gatilho de `updated_at`):
+
+| Função | Para quê |
+| --- | --- |
+| `hob_search_producers`, `hob_search_support_points` | Busca (código, código curto, nome sem acento, erro de digitação). Cada palavra digitada precisa aparecer, em qualquer ordem; `%` e `_` digitados são escapados. |
+| `hob_producers_near` | "Perto de mim": um produtor aparece uma vez só, com a coordenada válida mais próxima. |
+| `hob_claim_update` | Idempotência do webhook: ignora update já concluído e reprocessa o que travou há mais de 60 s. |
+| `hob_snapshot_producers`, `hob_apply_producer_version` | Retrato dos atributos do produtor por lote, e a volta a um retrato. |
+| `hob_set_current_route_version` | Troca atômica da versão vigente de uma rota. |
+| `hob_archive_batch`, `hob_restore_batch` | Arquivar e restaurar um lote inteiro: rotas, produtores e coordenadas voltam juntos. |
+| `hob_erase_producer` | Apagar um produtor a pedido (LGPD). |
+| `hob_role`, `hob_norm`, `hob_like_escape` | Apoio (perfil da RLS, texto de busca, escape de curinga). |
 
 ### Decisões que merecem atenção
 
@@ -62,6 +74,17 @@ Mais: 1 view (`v_producer_routes`) e 3 funções (`hob_search_producers`, `hob_p
   (`lat` entre −90 e 90, `lon` entre −180 e 180) e `geom` fica nulo. Índices espaciais e a busca
   só olham `is_valid`. A conferência lista cada ocorrência. Reproduz BALSA, CORDEIRO TRANSP,
   LBV MONTEIROPOLIS e EM FRENT POSTO CAMIL.
+- **Produtor também tem versões.** `producer_versions` guarda os atributos de cada lote. Sem isso,
+  arquivar um envio voltaria as rotas e deixaria os dados do produtor do envio ruim. Quem aplica
+  o lote chama `hob_snapshot_producers` logo depois do upsert.
+- **O PIN não mora em `app_users`.** O hash fica em `pin_sessions`, que só o servidor lê. Em
+  `app_users` o próprio usuário e o admin leem a linha pela API, e um PIN de 4 a 6 dígitos quebra
+  offline em segundos se o hash vazar. O hash é argon2id sobre um HMAC do PIN com um segredo
+  do servidor (variável de ambiente), então o banco sozinho não basta para quebrá-lo.
+- **Apagar produtor** remove a linha (coordenadas e retratos saem em cascata), anonimiza as
+  paradas, marca os KML de rota para reescrita (`needs_scrub`) e põe o código em
+  `producer_erasures`, que o importador respeita. Sem essa lista, o próximo KML traria o
+  produtor de volta.
 - **Rota tem versões.** Cada importação cria uma `route_versions`. Só uma por rota é vigente
   (índice único parcial). Aplicar não apaga nada; arquivar e restaurar só mudam qual versão
   é a vigente. Reenviar o mesmo arquivo não duplica (único em `route_id + kml_sha256`).
@@ -85,7 +108,9 @@ Duas camadas, e cada uma tem um dono:
    `security definer` e lê o perfil de `app_users` pelo `auth.uid()`.
 2. **Bot:** roda no servidor com a service role, que **ignora a RLS**. Por isso há **uma checagem
    de autorização por consulta**, numa função só (`requireActiveUser(telegramId)`), chamada no
-   início de todo handler e de todo callback. `pin_sessions`, `tg_updates` e `callback_tokens` têm
+   início de todo handler e de todo callback. As funções que alteram dados (arquivar, restaurar,
+   apagar, snapshot, claim) só a service role executa; as de leitura vão para usuários logados e
+   continuam sob RLS. `pin_sessions`, `tg_updates` e `callback_tokens` têm
    RLS ligada e nenhuma policy: só o servidor as toca.
 
 ## 3. API
@@ -94,16 +119,17 @@ Duas camadas, e cada uma tem um dono:
 
 | Método e caminho | O que faz | Quem chama | Entrada → saída | Fluxo |
 | --- | --- | --- | --- | --- |
-| `POST /api/telegram/webhook` | Recebe o update, grava `tg_updates` (ignora repetido), roteia para o handler | Telegram | header `X-Telegram-Bot-Api-Secret-Token` + JSON → sempre `200` | F01–F05 |
+| `POST /api/telegram/webhook` | Recebe o update, chama `hob_claim_update` (ignora o já concluído), roteia para o handler | Telegram | header `X-Telegram-Bot-Api-Secret-Token` + JSON → sempre `200` | F01–F05 |
 
 ### Painel (todas exigem sessão do Supabase e `hob_role()`)
 
 | # | Método e caminho | O que faz | Quem | Fluxo |
 | --- | --- | --- | --- | --- |
-| 2 | `POST /api/imports/upload-url` | URL assinada para subir o ZIP/KML direto no Storage | admin | F06 |
-| 3 | `POST /api/imports` | Cria o lote e dispara a conferência (job) | admin | F06 |
-| 4 | `GET /api/imports` | Lista de envios | admin | F06 |
-| 5 | `GET /api/imports/:id` | Estado do lote, contagens e `import_issues` | admin | F06 |
+| 1 | `POST /api/imports/upload-url` | URL assinada para subir o ZIP/KML direto no Storage | admin | F06 |
+| 2 | `POST /api/imports` | Cria o lote e dispara a conferência (job) | admin | F06 |
+| 3 | `GET /api/imports` | Lista de envios | admin | F06 |
+| 4 | `GET /api/imports/:id` | Estado do lote, contagens e `import_issues` | admin | F06 |
+| 5 | `GET /api/imports/:id/changes` | O que o lote muda: novos, alterados, ausentes (`import_changes`) | admin | F06 |
 | 6 | `POST /api/imports/:id/apply` | Aplica um lote conferido (job) | admin | F06 |
 | 7 | `POST /api/imports/:id/archive` | Arquiva: as versões do lote deixam de ser vigentes | admin | F07 |
 | 8 | `POST /api/imports/:id/restore` | Restaura: volta a versão anterior como vigente | admin | F07 |
@@ -119,11 +145,11 @@ Duas camadas, e cada uma tem um dono:
 | 18 | `GET /api/routes` | Lista de rotas vigentes | ativo | F04 |
 | 19 | `GET /api/routes/:id` | Resumo, trajeto e paradas em ordem | ativo | F04 |
 | 20 | `GET /api/routes/:id/kml` | KML original da versão vigente | ativo | F04 |
-| 21 | `DELETE /api/producers/:id` | Anonimiza o produtor (LGPD) | admin | F06 |
+| 21 | `POST /api/producers/:id/erase` | Apaga o produtor (LGPD) via `hob_erase_producer` | admin | F06 |
 | 22 | `GET /api/audit` | Trilha de auditoria | admin | F05 |
 | 23 | `GET /api/settings` / `PUT /api/settings` | Tempo do PIN, página da busca | admin | F02 |
 
-São 23 rotas de API (a 23 aceita GET e PUT) + 2 de cron, ou seja, 25 route handlers, mais 14 páginas.
+São 23 rotas do painel + o webhook = 24 rotas de API (a última aceita GET e PUT), mais 2 de cron, ou seja, 26 route handlers, e 14 páginas.
 
 ### Cron e jobs
 
@@ -131,7 +157,8 @@ São 23 rotas de API (a 23 aceita GET e PUT) + 2 de cron, ou seja, 25 route hand
 | --- | --- | --- |
 | `import/check` (Inngest) | ao criar o lote | Descompacta com limites, valida, grava `import_issues` e `summary`. Não altera dados vigentes. |
 | `import/apply` (Inngest) | ao aplicar | Numa transação por rota: insere versão, troca a vigente, atualiza produtores. |
-| `GET /api/cron/limpeza` | diário | Apaga `tg_updates` > 7 dias, `callback_tokens` vencidos, `search_log` > 90 dias. |
+| `GET /api/cron/limpeza` | diário | Apaga `tg_updates` > 7 dias, `callback_tokens` vencidos, `search_log` > 90 dias, e os originais no Storage de lotes com mais de N dias (grava `storage_purged_at`). Chama o job `route/scrub`. |
+| `route/scrub` (Inngest) | quando há `needs_scrub` | Reescreve `kml_xml` sem o Placemark do produtor apagado. |
 | `GET /api/cron/webhook` | a cada hora | `getWebhookInfo`; se houver erro de entrega ou URL diferente, refaz `setWebhook` e avisa o admin. |
 
 ### Comandos do bot → rota de código
@@ -167,18 +194,23 @@ hora da aplicação. O comando fica como alias que responde a data do último en
   entradas, tamanho descompactado, nomes de caminho com `..`), aceite KMZ. Teste com os 761
   arquivos reais, como o `VALIDACAO.md` fez.
 - **Webhook em serverless.** O Telegram reentrega se a função demorar. A idempotência vem de
-  `tg_updates.update_id` (primary key: o segundo insert falha e o handler sai). Responda `200`
+  `hob_claim_update(update_id)`: devolve `false` para update já concluído e `true` para o novo
+  ou para o que travou há mais de 60 s (marque `done_at` ao terminar). Gravar o `update_id` e
+  ignorar qualquer repetição perderia a consulta de quem caiu no meio. Responda `200`
   rápido e faça o trabalho pós-resposta com `after()`. Limites da Bot API: 4096 caracteres por
   mensagem (pagine), `callback_data` de 64 bytes (use `callback_tokens`), cerca de 1 mensagem
   por segundo por chat.
 - **PIN.** Apagar a mensagem pode falhar (ela fica no histórico do usuário): login não pode
   quebrar por isso, mas deve avisar a pessoa. O PIN é fraco por natureza; quem protege é o
-  bloqueio (5 erros, 15 min) e o argon2id. O bot só atende conversa **privada**; rejeita grupo.
+  bloqueio (5 erros, 15 min), o hash fora de `app_users` e o argon2id com segredo do servidor. O PIN
+  digitado trafega pelo Telegram (que não é ponta a ponta nas conversas com bots). O bot só atende conversa **privada**; rejeita grupo.
 - **Dados desatualizados.** O dado é um retrato do último export. Toda ficha mostra "dados de
   dd/mm/aaaa" (F-017). Sem isso, alguém decide rota com base em um arquivo velho.
 - **LGPD.** Há nome, endereço, coordenada da fazenda e dados comerciais de pessoas. Acesso por
-  perfil, `audit_log`, `search_log` com retenção de 90 dias, CPF fora da base e anonimização
-  por pedido (F-050). A chave de instalação e o PIN não entram em log nem em repositório.
+  perfil, `audit_log`, `search_log` com retenção de 90 dias, CPF fora da base e apagamento
+  por pedido (F-050). **O dado também está nos ZIPs originais do Storage e no `kml_xml`:** os
+  originais são apagados depois de N dias (padrão 90, ver perguntas) e o `route/scrub` limpa os
+  KML de rota. `search_log` pode conter o nome buscado, por isso a retenção curta. A chave de instalação e o PIN não entram em log nem em repositório.
 - **Duplicidade.** Mesmo código com coordenadas diferentes, mesmo produtor em várias rotas,
   produtores com sufixo (`1286340001` e `1286340002` com o mesmo nome). Não deduplicar por nome.
 - **Fuso e formato.** Datas `dd/mm/aaaa`, UTC no banco, exibição em `America/Sao_Paulo`.
@@ -189,22 +221,38 @@ hora da aplicação. O comando fica como alias que responde a data do último en
   SmartQuestion (F-049) é uma melhoria separada e só faz sentido depois de conferir o que a
   API expõe, o que este recon não verificou.
 
-## 5. Ordem de construção
+## 5. Qualidade e operação
+
+- **Testes de referência do importador (F-057).** Os 761 KML reais e os números do `VALIDACAO.md`
+  viram teste automático: 697 locais de produtores, 64 rotas, as 4 apoios com latitude inválida,
+  a rota 55001 D com 17 produtores em sequência, o produtor 1311270001 em 55106 R e 55107 R, e o
+  download da rota com os mesmos bytes. Roda a cada mudança no importador.
+- **Testes do banco.** O `schema.sql` tem um teste de fumaça (busca, claim, arquivar e restaurar,
+  apagar, privilégios) que roda num Postgres limpo; as funções com PostGIS precisam ser testadas
+  no Supabase.
+- **Monitoramento (F-055).** Registro de erros (Sentry ou equivalente) sem dados pessoais nos
+  logs; alerta no Telegram do admin quando uma importação falha ou o webhook acumula erros.
+- **Backup.** A recuperação para qualquer ponto no tempo exige o plano Pro do Supabase. No plano
+  gratuito, agendar um `pg_dump` diário para o Storage.
+- **Adiado (F-058):** limitar um usuário a certas sub-regiões. Hoje todo usuário ativo vê todos
+  os produtores. O schema não impede acrescentar isso depois.
+
+## 6. Ordem de construção
 
 | Marco | Entrega | Telas | Tabelas | Rotas | Funcionalidades |
 | --- | --- | --- | --- | --- | --- |
-| **M0 · fatia vertical** | Importar os 25 KML de produtores por script, subir o webhook, `/start` → PIN → buscar → ficha. Feio, mas ponta a ponta. | B01–B03, B05 | `app_users`, `pin_sessions`, `tg_updates`, `producers`, `producer_locations`, `import_batches` | webhook | F-001..F-007, F-011, F-013, F-016 |
+| **M0 · fatia vertical** | Importar os 25 KML de produtores por script, subir o webhook, `/start` → PIN → buscar → ficha. Feio, mas ponta a ponta. | B01–B03, B05 | `app_users`, `pin_sessions`, `tg_updates`, `producers`, `producer_locations`, `import_batches` (funções `hob_claim_update`, `hob_search_producers`) | webhook | F-001..F-007, F-011, F-013, F-016 |
 | **M1 · acesso e busca (must)** | Autorizar/revogar, bloqueio do PIN, paginação, mapa, como chegar, KML individual, coordenadas inválidas | B02, B04, B05, B07, B08 | `callback_tokens`, `regions`, `subregions`, `supervisors` | webhook | F-008, F-011..F-022 |
 | **M2 · rotas (must)** | Importar o export combinado do SmartQuestion, consultar rota, sequência, KML original | B06 | `support_points`, `routes`, `route_versions`, `route_stops` | webhook, `/api/routes*` | F-025..F-028 |
-| **M3 · painel (must)** | Login, enviar, conferir, aplicar, arquivar, restaurar, usuários | S01–S06 | `import_issues`, `audit_log` | `/api/imports*`, `/api/users*` | F-031..F-038, F-041..F-043, F-050 |
-| **M4 · should** | Perfis, pedido de acesso com botão, rotas do produtor, painel de consulta, mapa da rota, versões, auditoria | S07–S10, S12 | `search_log` | restante da lista | F-009, F-010, F-023, F-029, F-030, F-037, F-039, F-044..F-046 |
-| **M5 · could** | Perto de mim, mapa geral, configurações, alerta de dados velhos, API do SmartQuestion | B09 (nova), S11, S13 | `app_settings` | `/api/producers/near`, `/api/settings` | F-024, F-040, F-047..F-049 |
+| **M3 · painel (must)** | Login, enviar, conferir, aplicar, arquivar, restaurar, usuários | S01–S06 | `import_issues`, `import_changes`, `producer_versions`, `producer_erasures`, `audit_log` (funções `hob_archive_batch`, `hob_restore_batch`, `hob_erase_producer`) | `/api/imports*`, `/api/users*` | F-031..F-038, F-041..F-043, F-050, F-051, F-056, F-057 |
+| **M4 · should** | Perfis, pedido de acesso com botão, rotas do produtor, painel de consulta, mapa da rota, versões, auditoria | S07–S10, S12 | `search_log` | restante da lista | F-009, F-010, F-023, F-029, F-030, F-037, F-039, F-044..F-046, F-052..F-055 |
+| **M5 · could** | Perto de mim, mapa geral, configurações, alerta de dados velhos, API do SmartQuestion | B09 (nova), S11, S13 | `app_settings` | `/api/producers/near`, `/api/settings` | F-024, F-040, F-047..F-049 (F-058 adiado) |
 | **Virada** | Rodar o novo bot em paralelo, comparar as mesmas consultas (códigos, nomes, `rota 55001`, `rota 55106 R`), trocar o webhook do bot e desligar o PHP | todos | — | — | — |
 
 **Critério de aceite do M0:** `1286320001` e `Ricardo Gomes` devolvem o mesmo produtor que o
 bot atual, com as mesmas coordenadas.
 
-## 6. Três maiores riscos
+## 7. Três maiores riscos
 
 1. **Fidelidade do importador** com o export real (5,6 MB, duplicados, 46 coordenadas inválidas,
    HTML solto). Se o parser errar, o bot manda alguém para o lugar errado.
@@ -213,17 +261,19 @@ bot atual, com as mesmas coordenadas.
 3. **Confiança nos dados.** A fonte continua sendo um export manual. O mais provável é a base
    ficar velha, e não quebrar.
 
-## 7. Perguntas em aberto (assumi o padrão)
+## 8. Perguntas em aberto (assumi o padrão)
 
 | Pergunta | Padrão assumido |
 | --- | --- |
 | Endereço do painel e do webhook | subdomínio de `gssis.com.br` (por exemplo `rotas.gssis.com.br`) apontando para a Vercel, com um registro CNAME |
 | Criar um bot novo ou trocar o webhook do atual na virada | bot novo para testar; na virada, trocar o webhook do bot definitivo |
-| Perfis | `admin`, `operador`, `consulta`. Hoje só existem admin e autorizado |
+| Perfis | `admin` (escreve) e `consulta` (lê). Hoje só existem admin e autorizado |
 | PIN | continua, 4 a 6 dígitos |
 | CPF | não importar |
 | Quem pode apagar produtores (LGPD) | só admin |
 | Chave do MapTiler | você cria a conta e fornece a chave |
+| Retenção dos ZIPs originais no Storage | 90 dias após o lote ser substituído ou arquivado |
+| Limite de buscas por usuário | 30 por minuto |
 | Texto do bot | Português, com o nome **ROTAS HOB** em todas as mensagens |
 
 **Próximo passo:** `/replica-design` (tokens e componentes do painel e das mensagens do bot).

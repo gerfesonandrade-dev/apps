@@ -8,7 +8,7 @@ F-006,acesso,Trocar o PIN (/pin),must,B02,F02,paridade
 F-007,acesso,Quem não está autorizado não consulta nada (botões antigos e downloads também),must,B01,F02,paridade
 F-008,acesso,Autorizar e revogar usuário por ID (/autorizar /revogar /usuarios /meuid),must,B08,F05,paridade
 F-009,acesso,Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual),should,B08,F05,melhoria
-F-010,acesso,Perfis admin / operador / consulta,should,S06,F05,melhoria
+F-010,acesso,Perfis admin e consulta (só o admin escreve),should,S06,F05,melhoria
 F-011,busca,Buscar produtor por código completo,must,B03,F03,paridade
 F-012,busca,Buscar produtor por código curto,must,B03,F03,paridade
 F-013,busca,Buscar produtor por nome sem diferenciar acento,must,B03,F03,paridade
@@ -48,4 +48,12 @@ F-046,painel,Trilha de auditoria (quem autorizou, aplicou, apagou),should,S12,F0
 F-047,painel,Configurações (tempo do PIN, página da busca),could,S13,F02,melhoria
 F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria
 F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria
-F-050,privacidade,Não importar CPF; apagar ou anonimizar um produtor a pedido (LGPD),must,S07,F06,melhoria
+F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria
+F-051,dados,Comparar o lote com o que está vigente (novos / alterados / ausentes) antes de aplicar,must,S04,F06,melhoria
+F-052,busca,Buscar ponto de apoio (laticínio, lavador, balsa),should,B03,F03,melhoria
+F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,melhoria
+F-054,acesso,Limite de buscas por usuário,should,B03,F02,melhoria
+F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria
+F-056,privacidade,Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor),must,S05,F06,melhoria
+F-057,plataforma,Testes de referência do importador com os KML reais,must,S03,F06,melhoria
+F-058,acesso,Limitar o usuário a sub-regiões (adiado para depois da v1),could,S06,F05,melhoria

@@ -1,4 +1,4 @@
--- ROTAS HOB · schema v1
+-- ROTAS HOB · schema v1.1
 -- Postgres 15+ com PostGIS (Supabase). Rodar como primeira migration.
 -- Regras de acesso: RLS no Supabase para o painel web; o bot do Telegram roda no
 -- servidor com a service role e faz UMA checagem de autorização por consulta na
@@ -19,7 +19,7 @@ set search_path = public, extensions;
 create or replace function hob_norm(t text) returns text
 language sql immutable parallel safe
 set search_path = extensions, public
-as $$ select regexp_replace(lower(unaccent('unaccent'::regdictionary, coalesce(t, ''))), '\s+', ' ', 'g') $$;
+as $$ select btrim(regexp_replace(lower(unaccent('unaccent'::regdictionary, coalesce(t, ''))), '\s+', ' ', 'g')) $$;
 
 create or replace function hob_touch_updated_at() returns trigger
 language plpgsql as $$
@@ -39,11 +39,9 @@ create table app_users (
   telegram_handle  text,
   display_name     text not null,
   role             text not null default 'consulta'
-                   check (role in ('admin','operador','consulta')),
+                   check (role in ('admin','consulta')),
   status           text not null default 'pendente'
                    check (status in ('pendente','ativo','revogado')),
-  pin_hash         text,            -- argon2id; nunca o PIN em texto aberto
-  pin_changed_at   timestamptz,
   approved_by      uuid references app_users(id) on delete set null,
   last_seen_at     timestamptz,
   created_at       timestamptz not null default now(),
@@ -53,16 +51,21 @@ create table app_users (
 create index on app_users (status, role);
 create index on app_users (approved_by);
 
--- Sessão do PIN no bot: 30 min de inatividade, 5 erros bloqueiam por 15 min.
+-- PIN e sessão do PIN no bot: 30 min de inatividade, 5 erros bloqueiam por 15 min.
+-- O hash mora AQUI (RLS sem policy = só o servidor) e não em app_users, que o próprio
+-- usuário e o admin conseguem ler pela API. Hash = argon2id sobre HMAC(PIN, pepper do servidor).
 create table pin_sessions (
   user_id          uuid primary key references app_users(id) on delete cascade,
+  pin_hash         text,
+  pin_changed_at   timestamptz,
   expires_at       timestamptz,
   failed_attempts  int not null default 0 check (failed_attempts >= 0),
   locked_until     timestamptz,
   updated_at       timestamptz not null default now()
 );
 
--- Idempotência do webhook: o Telegram reentrega. update_id repetido = ignora.
+-- Idempotência do webhook: o Telegram reentrega. Use hob_claim_update(): update já
+-- concluído é ignorado; update que travou (done_at nulo há mais de 60 s) é reprocessado.
 create table tg_updates (
   update_id    bigint primary key,
   received_at  timestamptz not null default now(),
@@ -134,6 +137,7 @@ create table import_batches (
   uploaded_by        uuid references app_users(id) on delete set null,
   applied_at         timestamptz,
   archived_at        timestamptz,
+  storage_purged_at  timestamptz,            -- original apagado do Storage (retenção, LGPD)
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );
@@ -153,6 +157,19 @@ create table import_issues (
 );
 create index on import_issues (batch_id, severity);
 
+-- O que o lote muda em relação ao que está vigente. É o que o admin vê antes de aplicar.
+create table import_changes (
+  id          uuid primary key default gen_random_uuid(),
+  batch_id    uuid not null references import_batches(id) on delete cascade,
+  entity      text not null check (entity in ('produtor','coordenada','rota','apoio')),
+  ref         text not null,                 -- código do produtor, rótulo da rota…
+  change      text not null check (change in ('novo','alterado','ausente_no_envio')),
+  before      jsonb,
+  after       jsonb,
+  created_at  timestamptz not null default now()
+);
+create index on import_changes (batch_id, entity, change);
+
 -- ---------------------------------------------------------------------------
 -- Produtores
 -- ---------------------------------------------------------------------------
@@ -164,8 +181,7 @@ create table producers (
   name                  text not null,
   address               text,
   city                  text,
-  collection_kind       text check (collection_kind in
-                          ('GRANEL','COOP. GRANEL INDIV.','AJUNTADOR','COLETIVO')),
+  collection_kind       text,   -- GRANEL, COOP. GRANEL INDIV., AJUNTADOR, COLETIVO… valor novo = aviso, não erro
   region_id             uuid references regions(id) on delete set null,
   subregion_id          uuid references subregions(id) on delete set null,
   field_supervisor_id   uuid references supervisors(id) on delete set null,
@@ -199,6 +215,27 @@ create index on producers (quality_supervisor_id);
 create index on producers (last_batch_id);
 create index on producers (collection_kind);
 
+-- Retrato dos atributos do produtor por lote. Sem isso, arquivar/restaurar um envio
+-- voltaria as rotas mas não os dados do produtor (hob_snapshot_producers grava, ao aplicar).
+create table producer_versions (
+  id           uuid primary key default gen_random_uuid(),
+  producer_id  uuid not null references producers(id) on delete cascade,
+  batch_id     uuid not null references import_batches(id) on delete cascade,
+  data         jsonb not null,
+  created_at   timestamptz not null default now(),
+  unique (producer_id, batch_id)
+);
+create index on producer_versions (batch_id);
+
+-- Apagado por pedido do titular (LGPD): o código fica numa lista de bloqueio para que o
+-- próximo KML não traga o produtor de volta. O importador PULA estes códigos.
+create table producer_erasures (
+  code        text primary key,
+  erased_by   uuid references app_users(id) on delete set null,
+  erased_at   timestamptz not null default now()
+);
+create index on producer_erasures (erased_by);
+
 -- Um produtor pode ter VÁRIAS coordenadas (o mesmo código aparece em lugares
 -- diferentes nos KML). Todas ficam; nenhuma é "corrigida". Latitude fora de
 -- -90..90 é gravada como veio, marcada inválida, e ignorada na busca e no mapa.
@@ -214,12 +251,13 @@ create table producer_locations (
                       then st_setsrid(st_makepoint(lon::float8, lat::float8), 4326)::geography end) stored,
   source       text not null check (source in ('produtor_kml','rota_kml')),
   batch_id     uuid references import_batches(id) on delete set null,
+  active       boolean not null default true,   -- false quando o lote de origem é arquivado
   created_at   timestamptz not null default now(),
   unique (producer_id, lat, lon)
 );
 create index on producer_locations (producer_id);
 create index on producer_locations (batch_id);
-create index producer_locations_geom on producer_locations using gist (geom) where is_valid;
+create index producer_locations_geom on producer_locations using gist (geom) where is_valid and active;
 
 -- ---------------------------------------------------------------------------
 -- Pontos de apoio (laticínio, lavador, balsa, garagem…)
@@ -240,6 +278,7 @@ create table support_points (
                       then st_setsrid(st_makepoint(lon::float8, lat::float8), 4326)::geography end) stored,
   attrs        jsonb not null default '{}',
   batch_id     uuid references import_batches(id) on delete set null,
+  active       boolean not null default true,
   search_text  text generated always as (hob_norm(coalesce(code,'') || ' ' || name)) stored,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
@@ -247,7 +286,7 @@ create table support_points (
 );
 create index support_points_busca_trgm on support_points using gin (search_text gin_trgm_ops);
 create index on support_points (batch_id);
-create index support_points_geom on support_points using gist (geom) where is_valid;
+create index support_points_geom on support_points using gist (geom) where is_valid and active;
 
 -- ---------------------------------------------------------------------------
 -- Rotas
@@ -280,11 +319,13 @@ create table route_versions (
   kml_xml       text not null,                -- KML da rota como veio, para o download fiel
   kml_sha256    text not null,
   is_current    boolean not null default false,
+  needs_scrub   boolean not null default false,  -- um produtor deste KML foi apagado: o job reescreve kml_xml sem ele
   created_at    timestamptz not null default now(),
   unique (route_id, kml_sha256)               -- reenviar o mesmo arquivo não duplica
 );
 create unique index route_versions_uma_vigente on route_versions (route_id) where is_current;
 create index on route_versions (batch_id);
+create index on route_versions (needs_scrub) where needs_scrub;
 create index route_versions_track on route_versions using gist (track);
 
 create table route_stops (
@@ -387,40 +428,199 @@ join route_versions rv on rv.id = s.route_version_id and rv.is_current
 join routes r on r.id = rv.route_id
 where s.producer_id is not null;
 
+create or replace function hob_like_escape(t text) returns text
+language sql immutable parallel safe
+as $$ select replace(replace(replace(t, '\', '\\'), '%', '\%'), '_', '\_') $$;
+
 -- Busca por código (inteiro ou parcial), código curto ou nome sem acento.
+-- Cada palavra digitada precisa aparecer (qualquer ordem); o operador % cobre erro de digitação.
+-- Curingas digitados pelo usuário (% e _) são escapados.
+-- Em ~700 produtores uma varredura é instantânea; se a base passar de ~50 mil, revisar o plano.
 create or replace function hob_search_producers(p_query text, p_limit int default 8, p_offset int default 0)
 returns table (id uuid, code text, name text, score real)
 language sql stable
 set search_path = public, extensions
 as $$
-  with q as (select hob_norm(p_query) as n, regexp_replace(p_query, '\D', '', 'g') as digits)
+  with q as (select hob_norm(p_query) as n, regexp_replace(coalesce(p_query,''), '\D', '', 'g') as digits)
   select p.id, p.code, p.name,
          case when p.code = q.digits or p.supplier_code = q.digits then 2.0::real
               else similarity(p.search_text, q.n) end as score
   from producers p, q
   where p.active and length(q.n) >= 2 and (
         (q.digits <> '' and (p.code like q.digits || '%' or p.supplier_code = q.digits))
-     or p.search_text % q.n
-     or p.search_text like '%' || q.n || '%')
+     or not exists (select 1 from unnest(string_to_array(q.n, ' ')) tk
+                    where tk <> '' and p.search_text not like '%' || hob_like_escape(tk) || '%')
+     or p.search_text % q.n)
   order by score desc, p.name
   limit least(greatest(p_limit, 1), 50) offset greatest(p_offset, 0)
 $$;
 
--- Produtores perto de um ponto (mensagem de localização do Telegram).
+create or replace function hob_search_support_points(p_query text, p_limit int default 8)
+returns table (id uuid, code text, name text, kind text, score real)
+language sql stable
+set search_path = public, extensions
+as $$
+  with q as (select hob_norm(p_query) as n)
+  select s.id, s.code, s.name, s.kind, similarity(s.search_text, q.n) as score
+  from support_points s, q
+  where s.active and s.is_valid and length(q.n) >= 2 and (
+        not exists (select 1 from unnest(string_to_array(q.n, ' ')) tk
+                    where tk <> '' and s.search_text not like '%' || hob_like_escape(tk) || '%')
+     or s.search_text % q.n)
+  order by score desc, s.name
+  limit least(greatest(p_limit, 1), 50)
+$$;
+
+-- Produtores perto de um ponto (mensagem de localização do Telegram). Um produtor aparece
+-- uma vez só, com a coordenada válida mais próxima.
 create or replace function hob_producers_near(p_lat float8, p_lon float8, p_radius_m int default 5000, p_limit int default 8)
 returns table (producer_id uuid, code text, name text, distance_m float8)
 language sql stable
 set search_path = public, extensions
 as $$
-  select p.id, p.code, p.name,
-         st_distance(l.geom, st_setsrid(st_makepoint(p_lon, p_lat), 4326)::geography) as distance_m
-  from producer_locations l
-  join producers p on p.id = l.producer_id and p.active
-  where l.is_valid
-    and st_dwithin(l.geom, st_setsrid(st_makepoint(p_lon, p_lat), 4326)::geography, least(p_radius_m, 50000))
-  order by distance_m
+  select p.id, p.code, p.name, d.dist
+  from (
+    select distinct on (l.producer_id) l.producer_id as pid,
+           st_distance(l.geom, st_setsrid(st_makepoint(p_lon, p_lat), 4326)::geography) as dist
+    from producer_locations l
+    where l.is_valid and l.active
+      and st_dwithin(l.geom, st_setsrid(st_makepoint(p_lon, p_lat), 4326)::geography, least(p_radius_m, 50000))
+    order by l.producer_id, dist
+  ) d
+  join producers p on p.id = d.pid and p.active
+  order by d.dist
   limit least(greatest(p_limit, 1), 50)
 $$;
+
+-- Webhook: true = este processo deve tratar o update; false = outro já tratou (ou está tratando).
+create or replace function hob_claim_update(p_update_id bigint, p_stale_seconds int default 60) returns boolean
+language plpgsql as $$
+declare n int;
+begin
+  insert into tg_updates (update_id) values (p_update_id)
+  on conflict (update_id) do update set received_at = now()
+    where tg_updates.done_at is null
+      and tg_updates.received_at < now() - make_interval(secs => p_stale_seconds);
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- Grava o retrato dos produtores tocados por um lote (chamar logo após aplicar).
+create or replace function hob_snapshot_producers(p_batch uuid) returns int
+language plpgsql as $$
+declare n int;
+begin
+  insert into producer_versions (producer_id, batch_id, data)
+  select p.id, p_batch, to_jsonb(p) - 'id' - 'search_text' - 'created_at' - 'updated_at'
+  from producers p where p.last_batch_id = p_batch
+  on conflict (producer_id, batch_id) do update set data = excluded.data;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create or replace function hob_apply_producer_version(p_producer uuid, p_data jsonb) returns void
+language plpgsql as $$
+declare r producers;
+begin
+  r := jsonb_populate_record(null::producers, p_data);
+  update producers set
+    name = r.name, supplier_code = r.supplier_code, address = r.address, city = r.city,
+    collection_kind = r.collection_kind, region_id = r.region_id, subregion_id = r.subregion_id,
+    field_supervisor_id = r.field_supervisor_id, quality_supervisor_id = r.quality_supervisor_id,
+    tank_capacity_l = r.tank_capacity_l, avg_volume_l = r.avg_volume_l, planned_volume_l = r.planned_volume_l,
+    last_service_at = r.last_service_at, last_service_text = r.last_service_text, has_key = r.has_key,
+    lgpd_form_answered = r.lgpd_form_answered, competitor_dairy = r.competitor_dairy,
+    competitor_liters_day = r.competitor_liters_day, competitor_price_cents = r.competitor_price_cents,
+    attrs = r.attrs, data_as_of = r.data_as_of, last_batch_id = r.last_batch_id, active = true
+  where id = p_producer;
+end $$;
+
+-- Arquiva um lote aplicado: cada rota volta à versão anterior (de lote ainda aplicado), cada
+-- produtor volta ao retrato anterior (ou fica inativo se o lote o criou), coordenadas do lote
+-- deixam de valer. Nada é apagado: hob_restore_batch desfaz.
+create or replace function hob_archive_batch(p_batch uuid, p_actor uuid default null) returns void
+language plpgsql as $$
+declare v_status text; rv record; pr record; v_prev uuid; v_data jsonb;
+begin
+  select status into v_status from import_batches where id = p_batch for update;
+  if v_status is null then raise exception 'lote inexistente: %', p_batch; end if;
+  if v_status <> 'aplicado' then
+    raise exception 'só lote aplicado pode ser arquivado (status atual: %)', v_status;
+  end if;
+
+  for rv in select id, route_id, is_current from route_versions where batch_id = p_batch loop
+    if rv.is_current then
+      update route_versions set is_current = false where id = rv.id;
+      v_prev := null;
+      select v.id into v_prev
+      from route_versions v join import_batches b on b.id = v.batch_id
+      where v.route_id = rv.route_id and v.batch_id <> p_batch and b.status = 'aplicado'
+      order by v.created_at desc limit 1;
+      if v_prev is not null then perform hob_set_current_route_version(v_prev); end if;
+    end if;
+  end loop;
+
+  for pr in select id from producers where last_batch_id = p_batch loop
+    v_data := null;
+    select v.data into v_data
+    from producer_versions v join import_batches b on b.id = v.batch_id
+    where v.producer_id = pr.id and v.batch_id <> p_batch and b.status = 'aplicado'
+    order by v.created_at desc limit 1;
+    if v_data is not null then perform hob_apply_producer_version(pr.id, v_data);
+    else update producers set active = false where id = pr.id;
+    end if;
+  end loop;
+
+  update producer_locations set active = false where batch_id = p_batch;
+  update support_points     set active = false where batch_id = p_batch;
+  update import_batches set status = 'arquivado', archived_at = now() where id = p_batch;
+  insert into audit_log (actor_id, action, entity, entity_id)
+  values (p_actor, 'importacao.arquivar', 'import_batches', p_batch::text);
+end $$;
+
+-- Restaura um lote arquivado: ele volta a ser a verdade (rotas, produtores, coordenadas).
+create or replace function hob_restore_batch(p_batch uuid, p_actor uuid default null) returns void
+language plpgsql as $$
+declare v_status text; rv record; pv record;
+begin
+  select status into v_status from import_batches where id = p_batch for update;
+  if v_status is null then raise exception 'lote inexistente: %', p_batch; end if;
+  if v_status <> 'arquivado' then
+    raise exception 'só lote arquivado pode ser restaurado (status atual: %)', v_status;
+  end if;
+
+  for rv in select id from route_versions where batch_id = p_batch loop
+    perform hob_set_current_route_version(rv.id);
+  end loop;
+  for pv in select producer_id, data from producer_versions where batch_id = p_batch loop
+    perform hob_apply_producer_version(pv.producer_id, pv.data);
+  end loop;
+  update producer_locations set active = true where batch_id = p_batch;
+  update support_points     set active = true where batch_id = p_batch;
+  update import_batches set status = 'aplicado', archived_at = null where id = p_batch;
+  insert into audit_log (actor_id, action, entity, entity_id)
+  values (p_actor, 'importacao.restaurar', 'import_batches', p_batch::text);
+end $$;
+
+-- Apaga um produtor a pedido do titular. Remove a linha (e, em cascata, coordenadas e
+-- retratos), anonimiza as paradas, marca os KML de rota para reescrita e põe o código na
+-- lista de bloqueio. O audit_log guarda só um hash curto do código, nunca nome ou código.
+-- ATENÇÃO: os ZIPs originais no Storage também têm o dado; veja a retenção em architecture.md.
+create or replace function hob_erase_producer(p_producer uuid, p_actor uuid default null) returns void
+language plpgsql as $$
+declare v_code text;
+begin
+  select code into v_code from producers where id = p_producer for update;
+  if v_code is null then raise exception 'produtor inexistente: %', p_producer; end if;
+
+  insert into producer_erasures (code, erased_by) values (v_code, p_actor) on conflict do nothing;
+  update route_versions set needs_scrub = true
+  where id in (select route_version_id from route_stops where producer_id = p_producer);
+  update route_stops set name_raw = 'REMOVIDO', lat = null, lon = null where producer_id = p_producer;
+  delete from producers where id = p_producer;
+  insert into audit_log (actor_id, action, entity, entity_id)
+  values (p_actor, 'produtor.apagar', 'producers', left(md5(v_code), 8));
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- Acesso: RLS (painel web). O bot usa a service role e checa em código.
@@ -438,7 +638,8 @@ declare t text;
 begin
   foreach t in array array['app_users','pin_sessions','tg_updates','callback_tokens','regions',
     'subregions','supervisors','import_batches','import_issues','producers','producer_locations',
-    'support_points','routes','route_versions','route_stops','search_log','audit_log','app_settings']
+    'support_points','routes','route_versions','route_stops','search_log','audit_log','app_settings',
+    'import_changes','producer_versions','producer_erasures']
   loop
     execute format('alter table %I enable row level security', t);
   end loop;
@@ -451,10 +652,10 @@ begin
   foreach t in array array['regions','subregions','supervisors','producers','producer_locations',
     'support_points','routes','route_versions','route_stops']
   loop
-    execute format('create policy %I on %I for select to authenticated using (hob_role() is not null)',
+    execute format('create policy %I on %I for select to authenticated using ((select hob_role()) is not null)',
                    t || '_leitura', t);
     execute format('create policy %I on %I for all to authenticated
-                    using (hob_role() = ''admin'') with check (hob_role() = ''admin'')',
+                    using ((select hob_role()) = ''admin'') with check ((select hob_role()) = ''admin'')',
                    t || '_admin', t);
   end loop;
 end $$;
@@ -463,10 +664,11 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['import_batches','import_issues','search_log','audit_log','app_settings']
+  foreach t in array array['import_batches','import_issues','import_changes','producer_versions',
+    'producer_erasures','search_log','audit_log','app_settings']
   loop
     execute format('create policy %I on %I for all to authenticated
-                    using (hob_role() = ''admin'') with check (hob_role() = ''admin'')',
+                    using ((select hob_role()) = ''admin'') with check ((select hob_role()) = ''admin'')',
                    t || '_admin', t);
   end loop;
 end $$;
@@ -475,9 +677,22 @@ end $$;
 create policy app_users_propria on app_users for select to authenticated
   using (auth_user_id = auth.uid());
 create policy app_users_admin on app_users for all to authenticated
-  using (hob_role() = 'admin') with check (hob_role() = 'admin');
+  using ((select hob_role()) = 'admin') with check ((select hob_role()) = 'admin');
 
 -- pin_sessions, tg_updates e callback_tokens: RLS ligada e SEM policy = só a service role.
 
 revoke all on all tables in schema public from anon;
-revoke all on all functions in schema public from anon;
+
+-- Funções: PUBLIC recebe EXECUTE por padrão e revogar só de anon não fecha isso.
+-- As de leitura vão para usuários logados (e continuam sob RLS); as que alteram dados
+-- (arquivar, restaurar, apagar, snapshot, claim) só para a service role.
+revoke execute on all functions in schema public from public, anon, authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
+grant execute on function hob_role(), hob_norm(text), hob_like_escape(text),
+  hob_search_producers(text,int,int), hob_search_support_points(text,int),
+  hob_producers_near(float8,float8,int,int) to authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on all functions in schema public to service_role;
+  end if;
+end $$;
