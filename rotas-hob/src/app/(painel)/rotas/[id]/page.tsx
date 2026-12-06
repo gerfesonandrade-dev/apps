@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Download, TriangleAlert } from 'lucide-react';
+import { ChevronLeft, Download, Map as MapIcon, TriangleAlert } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { LinkButton } from '@/components/ui/Button';
 import { CopyCode } from '@/components/ui/CopyCode';
@@ -58,7 +58,12 @@ export default async function Rota({ params }: { params: Promise<{ id: string }>
       <PageHeader
         eyebrow="Rota"
         title={r.label}
-        action={<LinkButton href={`/rotas/${r.id}/kml`} variant="secondary"><Download aria-hidden size={18} /> Baixar KML</LinkButton>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href={`/rotas/${r.id}/mapa`} variant="secondary"><MapIcon aria-hidden size={18} /> Ver no mapa</LinkButton>
+            <LinkButton href={`/rotas/${r.id}/kml`} variant="secondary"><Download aria-hidden size={18} /> Baixar KML</LinkButton>
+          </div>
+        }
       >
         {r.dataAsOf && <p className="mb-0 mt-2 text-sm text-text-muted">Dados de {fmtDate(r.dataAsOf)}</p>}
       </PageHeader>

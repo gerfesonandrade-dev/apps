@@ -25,8 +25,8 @@ Dados reais nunca entram no repositório.
 | S07 | Produtores (lista, busca, ficha) | feito | falta o botão de apagar (M3). Estados: vazio, carregando, erro, não encontrado, nome longo, 390 e 1440 px |
 | S08 | Rotas | parcial | em construção (M2) |
 | S09 | Rota | parcial | em construção (M2) |
-| S10 | Rota no mapa | parcial | em construção (M4) |
-| S11 | Mapa geral | parcial | em construção (M5) |
+| S10 | Rota no mapa | feito | trajeto, paradas numeradas e aviso de paradas fora do mapa |
+| S11 | Mapa geral | feito | pontos de produtores e rota destacada à escolha |
 | S12 | Auditoria | parcial | em construção (M4) |
 | S13 | Configurações | parcial | em construção (M5) |
 
@@ -124,3 +124,10 @@ Fora desta rodada: comando `rota` do bot, mapa, histórico de versões na tela, 
 
 `rota 55001` e `rota 55106 R` agora respondem com o resumo (planejada em, distância, contagens, data dos dados) e dois botões: **Ver produtores** (paradas em ordem, código copiável, mensagens divididas antes do limite de 4.096 caracteres, HTML escapado) e **Baixar KML** (o trecho da rota como veio, num `<kml>` válido). Sem a letra, se o código tem mais de uma versão o bot pergunta qual. Mesmo controle de acesso e limite por minuto da busca; a consulta entra no log de busca como `rota 55001 D`. 9 testes novos no harness do bot. Sem rotas importadas, o bot avisa para pedir o envio a um administrador.
 
+## Mapas (2026-12-06)
+
+`/rotas/[id]/mapa` (S10) desenha o trajeto planejado e as paradas numeradas na ordem de visita (círculo laranja = produtor, quadrado azul = apoio); o popup abre a ficha do produtor. `/mapa` (S11) mostra todas as coordenadas válidas de produtores como pontos e deixa escolher uma rota para destacar (`?rota=`). Ponto com coordenada fora da faixa não é desenhado: a tela avisa quantos ficaram de fora. Rota sem trajeto desenhável (ausente ou com ponto inválido) mostra só as paradas.
+
+Leaflet com tiles do OpenStreetMap (atribuição visível, sem chave). Popups montados com DOM e `textContent`, nunca HTML em texto. Dados novos: `RouteDetail.track` e `listMapPoints()` na camada de dados (memória e Postgres, com `ST_AsText` do trajeto), cobertos pelo teste de contrato.
+
+Verificação: testes de contrato, typecheck, build, axe 0 violações nas telas de mapa (1280 e 390 px), sem erro de console. Os tiles do OSM não carregam no sandbox (sem internet): conferir no navegador real. Para volume alto de uso, trocar por provedor de tiles próprio (a política do OSM não é para tráfego pesado).

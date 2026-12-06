@@ -52,5 +52,8 @@ Importe os **produtores antes** (`npm run import:produtores`): as paradas só li
 O arquivo enviado fica guardado só até aplicar ou descartar (tabela `import_files`); o KML de cada rota
 fica em `route_versions.kml_xml`. Rotas que não vêm num envio continuam como estão.
 
+Mapas: `/rotas/[id]/mapa` (trajeto e paradas) e `/mapa` (todos os produtores, com rota à escolha), em
+Leaflet com tiles do OpenStreetMap. Só coordenadas válidas são desenhadas.
+
 Sem `DATABASE_URL` o app usa a camada de memória com produtores fictícios (`fixtures/`).
 Veja `../replica/backend.md` para o que falta configurar (Supabase, bot, Vercel).

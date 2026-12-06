@@ -285,6 +285,21 @@ describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
       expect(kml.filename).toBe('rota-55903-R.kml');
       expect(parseRoutesKml(kml.xml).routes[0]!.kmlSha256).toBe(parseRoutesKml(ROUTES_FIXTURE).routes[2]!.kmlSha256);
     });
+    it('traz o trajeto da rota (lat/lon) e some quando tem ponto inválido', async () => {
+      const r = (await data.listRoutes({ q: '55901' })).items[0]!;
+      const d = (await data.getRoute(r.id))!;
+      expect(d.track).toHaveLength(7);
+      expect(d.track![0]).toEqual({ lat: -10.2, lon: -37.5, valid: true });
+      expect(d.track![1]).toEqual({ lat: -10.1306733, lon: -37.5840883, valid: true });
+    });
+    it('lista as coordenadas válidas de produtores para o mapa geral', async () => {
+      const expected = new Set(producers.flatMap((p) => (p.location.valid ? [`${p.code}|${p.location.lat}|${p.location.lon}`] : [])));
+      const pts = await data.listMapPoints();
+      expect(pts).toHaveLength(expected.size);
+      expect(new Set(pts.map((x) => `${x.code}|${x.lat}|${x.lon}`))).toEqual(expected);
+      expect(pts.filter((x) => x.code === '1200000001')).toHaveLength(2);   // as duas coordenadas, sem escolher
+      expect(pts.some((x) => x.code === '1299990001')).toBe(false);         // latitude inválida fica fora
+    });
     it('conta as rotas nas estatísticas', async () => {
       expect((await data.stats()).routes).toBe(3);
     });

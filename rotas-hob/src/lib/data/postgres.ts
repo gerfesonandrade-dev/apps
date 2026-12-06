@@ -4,7 +4,7 @@ import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
-  Role, RouteDetail, RouteStopView, RouteSummary, SearchResult, Stats, SupportKind, UserStatus,
+  MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, SearchResult, Stats, SupportKind, UserStatus,
 } from './types';
 
 type Sql = postgres.Sql;
@@ -24,6 +24,18 @@ function toUser(r: Row): AppUser {
     role: r.role,
     status: r.status,
   };
+}
+
+/** "LINESTRING(lon lat,lon lat)" → pontos lat/lon. */
+function parseLineWkt(wkt: unknown): Coord[] | undefined {
+  if (typeof wkt !== 'string') return undefined;
+  const m = /^LINESTRING\((.*)\)$/.exec(wkt);
+  if (!m || !m[1]) return undefined;
+  const out = m[1].split(',').map((pair) => {
+    const [lon, lat] = pair.trim().split(' ').map(Number);
+    return { lat: lat!, lon: lon!, valid: true };
+  });
+  return out.length >= 2 && out.every((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon)) ? out : undefined;
 }
 
 /** Camada de dados real: Postgres (Supabase). Mesmo contrato do MemoryData. */
@@ -151,6 +163,7 @@ export class PostgresData implements DataLayer {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
     const [r] = await this.sql<Row[]>`
       select r.id, r.label, r.code, r.suffix, rv.id as version_id, rv.planned_at, rv.ended_at, rv.distance_km, b.applied_at as data_as_of,
+        extensions.st_astext(rv.track::extensions.geometry) as track_wkt,
         (select count(*) from route_stops s where s.route_version_id = rv.id) as stop_count,
         (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'produtor') as producer_count,
         (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'apoio') as support_count
@@ -178,7 +191,17 @@ export class PostgresData implements DataLayer {
       const code = s.sp_code ?? sp.code;
       return { seq: s.seq, kind: 'apoio', name: s.sp_name ?? sp.name, ...(code ? { code } : {}), supportKind: (s.sp_kind ?? supportKind(s.name_raw)) as SupportKind, coord };
     });
-    return { ...this.routeSummary(r), stops };
+    const track = parseLineWkt(r.track_wkt);
+    return { ...this.routeSummary(r), stops, ...(track ? { track } : {}) };
+  }
+
+  async listMapPoints(): Promise<MapPoint[]> {
+    const rows = await this.sql<Row[]>`
+      select p.id, p.code, p.name, l.lat, l.lon
+      from producer_locations l join producers p on p.id = l.producer_id
+      where p.active and l.active and l.is_valid
+      order by p.name, l.lat, l.lon`;
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, lat: Number(r.lat), lon: Number(r.lon) }));
   }
 
   async getRouteKml(id: string): Promise<{ filename: string; xml: string } | null> {

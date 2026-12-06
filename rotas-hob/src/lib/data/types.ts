@@ -124,6 +124,17 @@ export interface RouteStopView {
 
 export interface RouteDetail extends RouteSummary {
   stops: RouteStopView[];
+  /** "Trajeto Planejado", só quando todos os pontos são válidos (senão não há linha no mapa). */
+  track?: Coord[];
+}
+
+/** Ponto de produtor para o mapa geral: uma entrada por coordenada válida. */
+export interface MapPoint {
+  id: string;
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
 }
 
 export type Role = 'admin' | 'consulta';
@@ -181,6 +192,8 @@ export interface DataLayer {
   // rotas (versão vigente de cada uma)
   listRoutes(opts?: { q?: string; limit?: number; offset?: number }): Promise<{ items: RouteSummary[]; total: number }>;
   getRoute(id: string): Promise<RouteDetail | null>;
+  /** Todas as coordenadas válidas de produtores ativos, para o mapa geral. */
+  listMapPoints(): Promise<MapPoint[]>;
   /** KML da rota como veio, embrulhado num <kml> válido para download. */
   getRouteKml(id: string): Promise<{ filename: string; xml: string } | null>;
 

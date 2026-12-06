@@ -28,7 +28,7 @@ F-026,rotas,Consultar rota com sufixo (rota 55106 R),must,B06,F04,paridade,yes,"
 F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade,yes,"bot: botão ""Ver produtores"" (paradas em ordem, mensagens divididas no limite do Telegram); painel: ficha com link para o produtor"
 F-028,rotas,Baixar KML completo da rota com os bytes originais,must,B06,F04,paridade,yes,"bot e painel baixam o trecho da rota como veio, dentro de um <kml> válido (testado)"
 F-029,rotas,Distância e data de planejamento da rota,should,B06,F04,melhoria,yes,distância e data de planejamento na lista e na ficha da rota
-F-030,rotas,Rota no mapa com trajeto e paradas (painel),should,S10,F04,melhoria,no,rotas: marco M2 (M4 para o mapa)
+F-030,rotas,Rota no mapa com trajeto e paradas (painel),should,S10,F04,melhoria,no,rotas: marco M2; mapa feito (M4)
 F-031,dados,Enviar ZIP ou KML e conferir sem aplicar,must,S03,F06,paridade,partial,"envio e conferência prontos no painel; testado com fixtures fictícias e arquivo sintético de 59 rotas, falta rodar com o KML real"
 F-032,dados,Relatório da conferência com contagens e avisos,must,S04,F06,paridade,yes,"conferência com contagens, avisos e lista de mudanças (S04)"
 F-033,dados,Aplicar o envio e a busca já enxerga (sem espera de 5 min),must,S05,F06,paridade,yes,aplicar em uma transação; a rota nova vale na hora no painel
@@ -44,7 +44,7 @@ F-042,painel,Bloqueio após tentativas erradas e sessão segura,must,S01,F01,par
 F-043,painel,"Tela de usuários (autorizar, revogar, perfil, resetar PIN)",must,S06,F05,paridade,no,marco M3 a M5
 F-044,painel,Lista e ficha de produtores e rotas no painel,should,S07;S08;S09,F03,melhoria,partial,produtores e rotas (lista e ficha) prontos; o mapa é do M4
 F-045,painel,Comando /painel envia o link só para o administrador,should,B08,F01,paridade,yes,/painel vale para todo usuário ativo (precisa da sessão do PIN); telas de admin só para admin
-F-046,painel,"Trilha de auditoria (quem autorizou, aplicou, apagou)",should,S12,F05,melhoria,no,marco M3 a M5
+F-046,painel,"Trilha de auditoria (quem autorizou, aplicou, apagou)",should,S12,F05,melhoria,no,feito (M4): pontos de produtores e rota destacada
 F-047,painel,"Configurações (tempo do PIN, página da busca)",could,S13,F02,melhoria,no,marco M3 a M5
 F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria,no,marco M3 a M5
 F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,no,marco M3 a M5

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
-  Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
+  MapPoint, Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
 } from './types';
 
 /** Texto de busca: minúsculo, sem acento, espaços colapsados (mesma regra do hob_norm do SQL). */
@@ -92,6 +92,7 @@ export class MemoryData implements DataLayer {
         supportCount: stops.filter((x) => x.kind === 'apoio').length,
         ...((dataAsOf ?? this.dataAsOf) ? { dataAsOf: dataAsOf ?? this.dataAsOf } : {}),
         stops,
+        ...(r.track && r.track.length >= 2 && r.track.every((c) => c.valid) ? { track: r.track } : {}),
       };
       this.routeStore.set(id, { detail, kmlXml: r.kmlXml });
       for (const [code, list] of this.routes) this.routes.set(code, list.filter((x) => x.label !== r.label));
@@ -117,6 +118,12 @@ export class MemoryData implements DataLayer {
   }
   async getRoute(id: string): Promise<RouteDetail | null> {
     return this.routeStore.get(id)?.detail ?? null;
+  }
+  async listMapPoints(): Promise<MapPoint[]> {
+    return [...this.producers.values()]
+      .filter((p) => p.active)
+      .flatMap((p) => p.locations.filter((l) => l.valid).map((l) => ({ id: p.id, code: p.code, name: p.name, lat: l.lat, lon: l.lon })))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   }
   async getRouteKml(id: string): Promise<{ filename: string; xml: string } | null> {
     const r = this.routeStore.get(id);
