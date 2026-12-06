@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { makeHarness, BOOT, expectIncludes } from './bot-harness';
 import { MemoryData } from '@/lib/data/memory';
-import { seededData } from './helpers';
+import { routeStopsMessages } from '@/lib/bot/format';
+import { parseRoutesKml } from '@/lib/kml/routes';
+import { ROUTES_FIXTURE, seededData } from './helpers';
 
 const NBSP = ' ';
 
@@ -355,5 +357,117 @@ describe('/painel: link de acesso ao painel', () => {
     await h.makeAdmin(1, '4321');
     await h.say(1, '/painel');
     expect(h.last()).toBe('O painel ainda não está configurado. Fale com o administrador.');
+  });
+});
+
+describe('rotas no bot', () => {
+  const NOW = Date.UTC(2026, 11, 6, 15, 0, 0);
+  const routes = parseRoutesKml(ROUTES_FIXTURE).routes;
+
+  async function ready(extra: typeof routes = []) {
+    const data = seededData({ now: () => NOW });
+    data.loadRoutes([...routes, ...extra]);
+    const h = makeHarness({ data });
+    await h.makeAdmin(1, '4321');
+    h.clear();
+    return h;
+  }
+  const press = async (h: Awaited<ReturnType<typeof ready>>, label: string) => {
+    const b = h.buttons().find((x) => x.text === label);
+    expect(b, label).toBeTruthy();
+    h.clear();
+    await h.press(1, b!.callback_data!);
+  };
+
+  it('resume a rota, com data, distância e contagens', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55901 D');
+    expectIncludes(h.last(), '<b>Rota 55901 D</b>', `38,5${NBSP}km`, 'Planejada em 04/12/2026, 16:42', '5 produtores · 2 apoios', 'Dados de 05/12/2026');
+    expect(h.buttons().map((b) => b.text)).toEqual(['Ver produtores', 'Baixar KML']);
+  });
+
+  it('aceita sem a letra quando só existe uma, e com a letra em minúscula', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55901');
+    expect(h.last()).toContain('<b>Rota 55901 D</b>');
+    h.clear();
+    await h.say(1, 'Rota 55903 r');
+    expect(h.last()).toContain('<b>Rota 55903 R</b>');
+  });
+
+  it('o código com mais de uma versão pergunta qual', async () => {
+    const extra = [{ ...routes[0]!, suffix: 'R', label: '55901 R', kmlSha256: 'x'.repeat(64) }];
+    const h = await ready(extra);
+    await h.say(1, 'rota 55901');
+    expect(h.last()).toContain('A rota 55901 tem mais de uma versão');
+    expect(h.buttons().map((b) => b.text)).toEqual(['Rota 55901 D', 'Rota 55901 R']);
+    await press(h, 'Rota 55901 R');
+    expect(h.last()).toContain('<b>Rota 55901 R</b>');
+    h.clear();
+    await h.say(1, 'rota 55901 R');
+    expect(h.last()).toContain('<b>Rota 55901 R</b>');
+  });
+
+  it('rota que não existe, uso errado e base sem rotas', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 99999');
+    expect(h.last()).toBe('Não achei a rota 99999. Confira o número (e a letra, se tiver).');
+    h.clear();
+    await h.say(1, 'rota 55901 X');
+    expect(h.last()).toContain('Não achei a rota 55901 X');
+    for (const t of ['rota', 'rota abc', 'rota 55901 D extra']) {
+      h.clear();
+      await h.say(1, t);
+      expect(h.last(), t).toBe('Envie o número da rota, por exemplo "rota 55001" ou "rota 55106 R".');
+    }
+    const empty = makeHarness();
+    await empty.makeAdmin(1, '4321');
+    empty.clear();
+    await empty.say(1, 'rota 55901');
+    expect(empty.last()).toContain('Ainda não há rotas importadas');
+  });
+
+  it('"Ver produtores" lista as paradas em ordem, com código copiável', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55901 D');
+    await press(h, 'Ver produtores');
+    const t = h.last();
+    expectIncludes(t, '<b>Rota 55901 D</b> · paradas em ordem', '1. Laticínio: LATICINIO TESTE', '2. <code>1200000001</code> MARIA DAS DORES EXEMPLO', '7. Laticínio: LATICINIO TESTE');
+    expect(t.indexOf('2. <code>1200000001')).toBeLessThan(t.indexOf('3. <code>1200010001'));
+  });
+
+  it('"Baixar KML" envia o KML da rota como arquivo', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55902 D');
+    await press(h, 'Baixar KML');
+    const doc = h.calls.find((c) => c.method === 'sendDocument');
+    expect(doc).toBeTruthy();
+  });
+
+  it('apoio com coordenada inválida é sinalizado', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55902 D');
+    expect(h.last()).toContain('1 parada(s) com coordenada fora da faixa');
+    await press(h, 'Ver produtores');
+    expect(h.last()).toContain('Balsa: BALSA TESTE ⚠️');
+  });
+
+  it('só quem tem acesso consulta rota', async () => {
+    const h = await ready();
+    h.clear();
+    await h.say(2, 'rota 55901 D');
+    expect(h.last()).toContain('ainda não foi liberado');
+    expect(h.last()).not.toContain('Rota 55901');
+  });
+
+  it('mensagem de paradas é dividida antes do limite do Telegram e escapa HTML', () => {
+    const stops = Array.from({ length: 300 }, (_, i) => ({
+      seq: i + 1, kind: 'produtor' as const, code: `12${String(i).padStart(8, '0')}`, name: `NOME <B> & ${'LONGO '.repeat(4)}${i}`, coord: null,
+    }));
+    const msgs = routeStopsMessages({ id: 'r', label: '1 D', code: '1', suffix: 'D', stopCount: 300, producerCount: 300, supportCount: 0, stops });
+    expect(msgs.length).toBeGreaterThan(1);
+    expect(msgs.every((m) => m.length <= 4096)).toBe(true);
+    expect(msgs[0]).toContain('NOME &lt;B&gt; &amp;');
+    expect(msgs.join('\n').match(/^\d+\./gm)).toHaveLength(300);
   });
 });

@@ -1,8 +1,8 @@
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import type { AppUser, DataLayer, PinState, Producer } from '../data/types';
+import type { AppUser, DataLayer, PinState, Producer, RouteDetail } from '../data/types';
 import {
-  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, validLocations,
+  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, routeStopsMessages, routeSummary, validLocations,
 } from './format';
 import { M } from './messages';
 import { hashPin, PIN_RE, verifyPin } from './pin';
@@ -445,13 +445,57 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     await reply(ctx, M.found(res.total, esc(trimmed)), kb);
   }
 
+  // ---- rotas: "rota 55001", "rota 55106 R"
+  async function sendRoute(ctx: Context, user: AppUser, route: RouteDetail): Promise<void> {
+    const mk = (action: string) =>
+      data.createCallbackToken({ userId: user.id, action, payload: { id: route.id }, expiresAt: now() + 3_600_000 });
+    const kb = new InlineKeyboard()
+      .text('Ver produtores', `t:${await mk('rota_paradas')}`)
+      .text('Baixar KML', `t:${await mk('rota_kml')}`);
+    await reply(ctx, routeSummary(route, now()), kb);
+  }
+
+  async function runRoute(ctx: Context, user: AppUser, text: string): Promise<void> {
+    const recent = await data.countRecentSearches(user.id, now() - 60_000);
+    if (recent >= perMinute) {
+      await reply(ctx, M.tooMany);
+      return;
+    }
+    const m = /^rota\b\s*(\d{3,8})?\s*([A-Za-z])?\s*$/i.exec(text);
+    if (!m || !m[1]) {
+      await reply(ctx, M.routeUsage);
+      return;
+    }
+    const code = m[1];
+    const suffix = (m[2] ?? '').toUpperCase();
+    const label = suffix ? `${code} ${suffix}` : code;
+    const found = (await data.listRoutes({ q: code, limit: 50 })).items
+      .filter((r) => r.code === code && (!suffix || r.suffix === suffix));
+    await data.logSearch(user.id, `rota ${label}`, found.length);
+    if (found.length === 0) {
+      await reply(ctx, (await data.stats()).routes === 0 ? M.routeNoData : M.routeNone(esc(label)));
+      return;
+    }
+    if (found.length === 1 && found[0]) {
+      const r = await data.getRoute(found[0].id);
+      if (r) await sendRoute(ctx, user, r);
+      return;
+    }
+    const kb = new InlineKeyboard();
+    for (const r of found) {
+      const token = await data.createCallbackToken({ userId: user.id, action: 'rota', payload: { id: r.id }, expiresAt: now() + 3_600_000 });
+      kb.text(`Rota ${r.label}`, `t:${token}`).row();
+    }
+    await reply(ctx, M.routeMany(esc(code)), kb);
+  }
+
   bot.on('message:text', async (ctx) => {
     const text = ctx.message.text.trim();
     if (text.startsWith('/')) return; // comando que não existe: ignora
     const g = await gate(ctx, { treatTextAsPin: true });
     if (!g.ok) return;
     if (/^rota\b/i.test(text)) {
-      await reply(ctx, M.routesSoon);
+      await runRoute(ctx, g.user, text);
       return;
     }
     await runSearch(ctx, g.user, text, 0);
@@ -487,6 +531,15 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
       const loc = prod ? validLocations(prod)[Number(p.i) || 0] : undefined;
       if (!loc) await reply(ctx, M.noLocation);
       else await ctx.replyWithLocation(loc.lat, loc.lon);
+    } else if (t.action === 'rota') {
+      const r = await data.getRoute(String(p.id));
+      if (r) await sendRoute(ctx, g.user, r);
+    } else if (t.action === 'rota_paradas') {
+      const r = await data.getRoute(String(p.id));
+      if (r) for (const chunk of routeStopsMessages(r)) await reply(ctx, chunk);
+    } else if (t.action === 'rota_kml') {
+      const kml = await data.getRouteKml(String(p.id));
+      if (kml) await ctx.replyWithDocument(new InputFile(Buffer.from(kml.xml, 'utf8'), kml.filename));
     } else if (t.action === 'kml') {
       const prod = await data.getProducer(String(p.id));
       if (!prod || validLocations(prod).length === 0) await reply(ctx, M.noLocation);

@@ -120,3 +120,7 @@ Mais difícil do que parecia: o limite de 4,5 MB do corpo de requisição na Ver
 
 Fora desta rodada: comando `rota` do bot, mapa, histórico de versões na tela, importar produtores pelo painel, retenção/limpeza de envios antigos.
 
+## Comando `rota` no bot (2026-12-06)
+
+`rota 55001` e `rota 55106 R` agora respondem com o resumo (planejada em, distância, contagens, data dos dados) e dois botões: **Ver produtores** (paradas em ordem, código copiável, mensagens divididas antes do limite de 4.096 caracteres, HTML escapado) e **Baixar KML** (o trecho da rota como veio, num `<kml>` válido). Sem a letra, se o código tem mais de uma versão o bot pergunta qual. Mesmo controle de acesso e limite por minuto da busca; a consulta entra no log de busca como `rota 55001 D`. 9 testes novos no harness do bot. Sem rotas importadas, o bot avisa para pedir o envio a um administrador.
+

@@ -5,7 +5,7 @@ Bot de Telegram e painel para produtores e rotas de coleta. Plano em `../replica
 ```bash
 cd rotas-hob
 npm install
-npm test                 # 173 testes (51 só rodam com TEST_DATABASE_URL)
+npm test                 # 182 testes (51 só rodam com TEST_DATABASE_URL)
 npm run dev              # painel em http://localhost:3000 (prévia, dados fictícios)
 ```
 

@@ -23,10 +23,10 @@ F-021,busca,Produtor com várias coordenadas: listar todas sem escolher,must,B05
 F-022,busca,Ignorar coordenadas inválidas no mapa e na busca,must,B05,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-023,busca,Em quais rotas o produtor está (e em que posição),should,B05,F03,melhoria,no,depende das rotas (M2)
 F-024,busca,Produtores perto de mim (mensagem de localização),could,B09,F03,melhoria,no,M5
-F-025,rotas,Consultar rota por código (rota 55001),must,B06,F04,paridade,partial,"painel: lista e ficha de rota prontas (S08/S09); o comando ""rota"" do bot ainda não usa os dados"
-F-026,rotas,Consultar rota com sufixo (rota 55106 R),must,B06,F04,paridade,partial,"painel: busca por ""55106 R"" pronta; o comando ""rota"" do bot ainda não usa os dados"
-F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade,partial,painel: paradas em sequência com link para a ficha; falta no bot
-F-028,rotas,Baixar KML completo da rota com os bytes originais,must,B06,F04,paridade,partial,"painel: baixa o trecho da rota como veio, dentro de um <kml> válido (testado); falta no bot"
+F-025,rotas,Consultar rota por código (rota 55001),must,B06,F04,paridade,yes,"bot: ""rota 55001"" resume a rota; painel: lista e ficha (testado)"
+F-026,rotas,Consultar rota com sufixo (rota 55106 R),must,B06,F04,paridade,yes,"bot e painel: ""rota 55106 R""; sem a letra, se há mais de uma versão o bot pergunta qual"
+F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade,yes,"bot: botão ""Ver produtores"" (paradas em ordem, mensagens divididas no limite do Telegram); painel: ficha com link para o produtor"
+F-028,rotas,Baixar KML completo da rota com os bytes originais,must,B06,F04,paridade,yes,"bot e painel baixam o trecho da rota como veio, dentro de um <kml> válido (testado)"
 F-029,rotas,Distância e data de planejamento da rota,should,B06,F04,melhoria,yes,distância e data de planejamento na lista e na ficha da rota
 F-030,rotas,Rota no mapa com trajeto e paradas (painel),should,S10,F04,melhoria,no,rotas: marco M2 (M4 para o mapa)
 F-031,dados,Enviar ZIP ou KML e conferir sem aplicar,must,S03,F06,paridade,partial,"envio e conferência prontos no painel; testado com fixtures fictícias e arquivo sintético de 59 rotas, falta rodar com o KML real"

@@ -1,4 +1,4 @@
-import type { Coord, Producer } from '../data/types';
+import type { Coord, Producer, RouteDetail, SupportKind } from '../data/types';
 
 const NBSP = ' ';
 const TZ = 'America/Sao_Paulo';
@@ -41,7 +41,7 @@ export function ageInDays(iso: string | undefined, nowMs: number): number | unde
 
 export const STALE_DAYS = 7;
 
-function freshnessLine(dataAsOf: string | undefined, nowMs: number): string {
+export function freshnessLine(dataAsOf: string | undefined, nowMs: number): string {
   const date = fmtDate(dataAsOf);
   if (!date) return '';
   const age = ageInDays(dataAsOf, nowMs) ?? 0;
@@ -130,4 +130,44 @@ ${marks}
   </Document>
 </kml>
 `;
+}
+
+const SUPPORT_LABEL: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio' };
+
+/** Resumo da rota para o Telegram. */
+export function routeSummary(r: RouteDetail, nowMs: number): string {
+  const out: string[] = [`<b>Rota ${esc(r.label)}</b>`];
+  const meta = [
+    r.plannedAt ? `Planejada em ${fmtDateTime(r.plannedAt)}` : undefined,
+    r.distanceKm !== undefined ? `${nf.format(r.distanceKm)}${NBSP}km` : undefined,
+  ].filter(Boolean);
+  if (meta.length) out.push(meta.join(' · '));
+  out.push(`${r.producerCount} ${r.producerCount === 1 ? 'produtor' : 'produtores'} · ${r.supportCount} ${r.supportCount === 1 ? 'apoio' : 'apoios'}`);
+  const invalid = r.stops.filter((s) => s.coord && !s.coord.valid).length;
+  if (invalid) out.push('', `⚠️ ${invalid} parada(s) com coordenada fora da faixa no arquivo.`);
+  const fresh = freshnessLine(r.dataAsOf, nowMs);
+  if (fresh) out.push('', fresh);
+  return out.join('\n');
+}
+
+/** Paradas em ordem de visita, em mensagens de até ~3.500 caracteres (limite do Telegram: 4.096). */
+export function routeStopsMessages(r: RouteDetail, max = 3500): string[] {
+  const lines = r.stops.map((s) => {
+    const label = s.kind === 'produtor'
+      ? `${s.code ? `<code>${esc(s.code)}</code> ` : ''}${esc(s.name)}`
+      : `${SUPPORT_LABEL[s.supportKind ?? 'apoio']}: ${esc(s.name)}`;
+    return `${s.seq}. ${label}${s.coord && !s.coord.valid ? ' ⚠️' : ''}`;
+  });
+  const head = `<b>Rota ${esc(r.label)}</b> · paradas em ordem`;
+  const chunks: string[] = [];
+  let cur = head;
+  for (const l of lines) {
+    if (cur.length + l.length + 1 > max) {
+      chunks.push(cur);
+      cur = `<b>Rota ${esc(r.label)}</b> · continuação`;
+    }
+    cur += `\n${l}`;
+  }
+  chunks.push(cur);
+  return chunks;
 }
