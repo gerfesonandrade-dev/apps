@@ -1,0 +1,61 @@
+# ROTAS HOB · build log
+
+Código em `rotas-hob/`. Camada de dados **provisória, em memória**, com produtores fictícios
+(`rotas-hob/fixtures/`). O `/replica-backend` troca por Postgres sem mexer em tela nem em handler.
+Dados reais nunca entram no repositório.
+
+## Marco M0 (fatia vertical) e casca do painel · 06/12/2026
+
+| ID | Tela / fluxo | Estado | O que falta / observação |
+| --- | --- | --- | --- |
+| B01 | `/start`, `/ativar` (primeiro admin) | feito | código de uso único em `BOOTSTRAP_ADMIN_CODE`; a mensagem com o código é apagada |
+| B02 | PIN (criar, entrar, expirar, bloquear, `/pin`, `/sair`) | feito | hash argon2id sobre HMAC com segredo do servidor; estado em memória |
+| B03 | Busca em texto livre | feito | código, código curto, nome sem acento, qualquer ordem; limite de 30/min |
+| B04 | Lista paginada com botões presos ao usuário | feito | |
+| B05 | Ficha, Mapa, Como chegar, Baixar KML | feito | várias coordenadas válidas listadas sem escolher; inválida some com aviso |
+| B06 | Rota (`rota 55001`) | **não feito** | responde "ainda não disponível"; é o marco M2 |
+| B07 | Como chegar | feito | link de navegação, sem chave |
+| B08 | `/meuid`, `/autorizar`, `/revogar`, `/usuarios`, `/ajuda`, `/atualizar` | feito | `/painel` fica para o M3 |
+| S01 | Login | parcial | tela estática desabilitada; login real no M3 |
+| S02 | Início | feito | números da base, aviso de idade dos dados (7 dias) |
+| S03 | Enviar | parcial | só a rota e o texto "em construção" |
+| S04 | Conferência | parcial | idem |
+| S05 | Envios | parcial | idem |
+| S06 | Usuários | parcial | idem |
+| S07 | Produtores (lista, busca, ficha) | feito | falta o botão de apagar (M3). Estados: vazio, carregando, erro, não encontrado, nome longo, 390 e 1440 px |
+| S08 | Rotas | parcial | em construção (M2) |
+| S09 | Rota | parcial | em construção (M2) |
+| S10 | Rota no mapa | parcial | em construção (M4) |
+| S11 | Mapa geral | parcial | em construção (M5) |
+| S12 | Auditoria | parcial | em construção (M4) |
+| S13 | Configurações | parcial | em construção (M5) |
+
+**Telas:** 3 feitas (S02, S07 lista, S07 ficha) e 11 em esqueleto, de 14 rotas de página.
+**Funcionalidades essenciais (must):** 20 feitas, 3 parciais, 15 pendentes, de 38.
+
+### Verificação
+
+- `npm test`: 34 testes (parser de KML, segurança do XML, PIN, bloqueio, sessão, busca, ficha,
+  botões de outra pessoa, idempotência do webhook, administração de usuários).
+- `npm run typecheck` e `next build` limpos; `npm audit` sem vulnerabilidades.
+- 36 verificações de página (8 telas, 390 e 1440 px, claro e escuro): 0 erros de console, 0 violações
+  do axe (WCAG 2 A/AA), sem rolagem horizontal. Tabulação e busca só por teclado conferidas.
+- Parser lido contra os KML reais, localmente: **31 produtores, 0 ignorados, 0 CPF guardado.**
+- Capturas em `replica/clone-screens/`.
+
+### O que foi mais difícil do que parecia
+
+- **Dados fictícios nas fixtures.** Duas rodadas: nomes aleatórios se repetiam e quebravam testes de
+  busca. Agora são únicos e determinísticos.
+- **Webhook.** O grammY chama `getMe` antes de conferir o segredo. A rota agora confere o header
+  primeiro (401 sem trabalho). Com o segredo certo ela precisa alcançar a API do Telegram, o que
+  este ambiente não permite, então **o webhook real não foi exercitado de ponta a ponta**;
+  os handlers foram testados com a API simulada.
+- **`features.csv`.** Cinco linhas tinham vírgula no texto sem aspas e liam colunas deslocadas.
+  Corrigido; os totais por prioridade mudaram (must 38, should 14, could 6).
+- **Tailwind com os tokens:** `p-5` = 24px, `p-6` = 32px (escala dos tokens, não a padrão do Tailwind).
+
+### Próximo
+
+M1 (acesso e busca completos) tem pouco a fazer além do botão Aprovar/Recusar. O caminho crítico é
+M2 (importador do export combinado de rotas) e o backend real. Recomendo `/replica-backend` agora.
