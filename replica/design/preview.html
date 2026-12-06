@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROTAS HOB · primitivos</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Só para a prévia: usa exclusivamente os tokens. */
+  * { box-sizing: border-box; }
+  body { background: var(--color-bg); }
+  .wrap { max-width: var(--layout-content-max); margin: 0 auto; padding: var(--space-6) var(--space-5); }
+  h1 { font-size: var(--text-xl-size); line-height: var(--text-xl-line); margin: 0 0 var(--space-1); }
+  h2 { font-size: var(--text-lg-size); line-height: var(--text-lg-line); font-weight: 600; margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+  p.sub { color: var(--color-text-muted); margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-card); }
+  .muted { color: var(--color-text-muted); }
+  .btn { min-height: var(--layout-touch-min); padding: 0 var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: 600 var(--text-sm-size)/1 var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-2); transition: background var(--motion-fast) var(--motion-ease); }
+  .btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+  .btn-primary:hover, .btn-primary.is-hover { background: var(--color-accent-hover); }
+  .btn-secondary { background: var(--color-surface-raised); color: var(--color-text); border-color: var(--color-border-input); }
+  .btn-ghost { background: transparent; color: var(--color-accent); }
+  .btn-danger { background: var(--color-danger); color: var(--color-on-danger); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.is-focus { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  label.f { display: block; font-size: var(--text-sm-size); font-weight: 600; margin-bottom: var(--space-1); }
+  .input { width: 100%; min-height: var(--layout-touch-min); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-input); background: var(--color-bg); color: var(--color-text); font: var(--text-base-size)/1 var(--font-sans); }
+  .input.is-focus { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .input.is-error { border-color: var(--color-danger); border-width: 2px; }
+  .input:disabled { background: var(--color-surface); color: var(--color-text-muted); }
+  .help { font-size: var(--text-sm-size); margin-top: var(--space-1); display: flex; gap: var(--space-1); align-items: center; }
+  .help.err { color: var(--color-danger); }
+  .chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); font: 500 var(--text-xs-size)/var(--text-xs-line) var(--font-sans); }
+  .chip svg { width: 14px; height: 14px; }
+  .c-ok { background: var(--color-success-subtle); color: var(--color-on-success-subtle); }
+  .c-warn { background: var(--color-warning-subtle); color: var(--color-on-warning-subtle); }
+  .c-bad { background: var(--color-danger-subtle); color: var(--color-on-danger-subtle); }
+  .c-acc { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); }
+  .c-neu { background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); }
+  .alert { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font-size: var(--text-sm-size); line-height: var(--text-sm-line); }
+  .alert svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+  .stat .v { font-size: var(--text-xl-size); line-height: var(--text-xl-line); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: var(--text-xs-size); color: var(--color-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm-size); }
+  th { text-align: left; color: var(--color-text-muted); font-weight: 600; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+  td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); height: 48px; }
+  .code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  ol.stops { list-style: none; margin: 0; padding: 0; }
+  ol.stops li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-size: var(--text-sm-size); }
+  .pin { width: 28px; height: 28px; display: grid; place-items: center; font-weight: 700; font-size: var(--text-xs-size); color: var(--color-on-map-marker); flex: none; }
+  .pin.p { border-radius: 50%; background: var(--color-map-stop); }
+  .pin.a { border-radius: var(--radius-sm); background: var(--color-map-support); }
+  .drop { border: 2px dashed var(--color-border-input); border-radius: var(--radius-lg); padding: var(--space-6); text-align: center; background: var(--color-surface); }
+  .drop.drag { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+  .dialog { max-width: 440px; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-5); }
+  .diff { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+  .diff > div { border-radius: var(--radius-md); padding: var(--space-3); }
+  .diff b { display: block; font-size: var(--text-xl-size); line-height: var(--text-xl-line); font-variant-numeric: tabular-nums; }
+  .chat { max-width: 360px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); }
+  .bubble { background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); font-size: var(--text-sm-size); line-height: var(--text-sm-line); }
+  .kb { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); margin-top: var(--space-1); }
+  .kb span { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border-radius: var(--radius-md); text-align: center; padding: var(--space-2); font-weight: 600; font-size: var(--text-sm-size); min-height: var(--layout-touch-min); display: grid; place-items: center; }
+  .kb span.w { grid-column: 1 / -1; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
+</svg>
+<div class="wrap">
+  <h1>ROTAS HOB · primitivos</h1>
+  <p class="sub">Prévia dos tokens. Alterne o tema: <code>data-theme="dark"</code>. Dados fictícios.</p>
+
+  <h2>Botões</h2>
+  <div class="row">
+    <button class="btn btn-primary">Aplicar envio</button>
+    <button class="btn btn-primary is-hover">Hover</button>
+    <button class="btn btn-primary is-focus">Foco</button>
+    <button class="btn btn-primary" disabled>Desabilitado</button>
+    <button class="btn btn-primary" aria-busy="true"><span class="spin"></span>Aplicando</button>
+    <button class="btn btn-secondary">Cancelar</button>
+    <button class="btn btn-ghost">Ver lista</button>
+    <button class="btn btn-danger">Arquivar</button>
+  </div>
+
+  <h2>Campos</h2>
+  <div class="grid">
+    <div><label class="f" for="a">Buscar produtor</label><input id="a" class="input" placeholder="Código ou nome"></div>
+    <div><label class="f" for="b">Com foco</label><input id="b" class="input is-focus" value="1200000001"></div>
+    <div><label class="f" for="c">Com erro</label><input id="c" class="input is-error" value="12"><div class="help err"><svg class="i"><use href="#x"/></svg>Digite pelo menos 2 letras ou o código.</div></div>
+    <div><label class="f" for="d">Desabilitado</label><input id="d" class="input" disabled value="Somente leitura"></div>
+  </div>
+
+  <h2>Status (ícone + texto, nunca só cor)</h2>
+  <div class="row">
+    <span class="chip c-warn"><svg class="i"><use href="#clock"/></svg>pendente</span>
+    <span class="chip c-ok"><svg class="i"><use href="#check"/></svg>ativo</span>
+    <span class="chip c-bad"><svg class="i"><use href="#x"/></svg>revogado</span>
+    <span class="chip c-neu"><svg class="i"><use href="#archive"/></svg>arquivado</span>
+    <span class="chip c-acc"><svg class="i"><use href="#check"/></svg>conferido</span>
+    <span class="chip c-ok"><svg class="i"><use href="#check"/></svg>aplicado</span>
+    <span class="chip c-bad"><svg class="i"><use href="#warn"/></svg>falhou</span>
+  </div>
+
+  <h2>Avisos</h2>
+  <div class="grid">
+    <div class="alert c-acc" role="status"><svg class="i"><use href="#info"/></svg><div><b>Dados de 05/12/2026.</b> Último envio aplicado há 1 dia.</div></div>
+    <div class="alert c-warn" role="status"><svg class="i"><use href="#warn"/></svg><div><b>Dados com 8 dias.</b> Envie um novo export do SmartQuestion.</div></div>
+    <div class="alert c-bad" role="alert"><svg class="i"><use href="#x"/></svg><div><b>A conferência falhou.</b> 2 arquivos com XML inválido.</div></div>
+  </div>
+
+  <h2>Início</h2>
+  <div class="grid">
+    <div class="card stat"><div class="l">Produtores ativos</div><div class="v">697</div><div class="muted">4 sem coordenada válida</div></div>
+    <div class="card stat"><div class="l">Rotas vigentes</div><div class="v">59</div><div class="muted">56 D · 3 R</div></div>
+    <div class="card stat"><div class="l">Último envio</div><div class="v">05/12</div><div class="muted">aplicado às 13:27</div></div>
+    <div class="card stat"><div class="l">Idade dos dados</div><div class="v">1 dia</div><div class="muted">atualizado</div></div>
+  </div>
+
+  <h2>Enviar e conferir</h2>
+  <div class="grid">
+    <div class="drop"><b>Arraste o ZIP ou KML aqui</b><div class="muted">ou escolha os arquivos. Até 50 MB.</div><p><button class="btn btn-secondary">Escolher arquivos</button></p></div>
+    <div class="drop drag"><b>Solte para enviar</b><div class="muted">3 arquivos</div></div>
+  </div>
+  <p></p>
+  <div class="diff">
+    <div class="c-ok"><b>12</b>Novos</div>
+    <div class="c-acc"><b>37</b>Alterados</div>
+    <div class="c-neu"><b>3</b>Ausentes no envio<br><small>serão mantidos como estão</small></div>
+  </div>
+
+  <h2>Tabela</h2>
+  <div class="card" style="padding:0;overflow:hidden">
+  <table>
+    <thead><tr><th>Código</th><th>Nome</th><th>Tipo</th><th>Dados de</th><th>Situação</th></tr></thead>
+    <tbody>
+      <tr><td class="code">1200000001</td><td>MARIA DAS DORES SOUZA</td><td>GRANEL</td><td class="code">05/12/2026</td><td><span class="chip c-ok"><svg class="i"><use href="#check"/></svg>ativo</span></td></tr>
+      <tr><td class="code">1200000002</td><td>JOAO EXEMPLO LIMA</td><td>COLETIVO</td><td class="code">05/12/2026</td><td><span class="chip c-warn"><svg class="i"><use href="#warn"/></svg>sem mapa</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Rota e confirmação</h2>
+  <div class="grid">
+    <div class="card"><b>Rota 55001 D</b> <span class="muted">· 87 km</span>
+      <ol class="stops">
+        <li><span class="pin a">1</span>Apoio · LBV EXEMPLO</li>
+        <li><span class="pin p">2</span><span class="code">1200000001</span> MARIA DAS DORES SOUZA</li>
+        <li><span class="pin p">3</span><span class="code">1200000002</span> JOAO EXEMPLO LIMA <span class="chip c-warn"><svg class="i"><use href="#warn"/></svg>sem mapa</span></li>
+        <li><span class="pin a">4</span>Apoio · LAVADOR EXEMPLO</li>
+      </ol></div>
+    <div class="dialog" role="dialog" aria-labelledby="dt"><b id="dt" style="font-size:var(--text-lg-size)">Aplicar este envio?</b>
+      <p class="muted">12 novos, 37 alterados e 3 ausentes (mantidos como estão). Dá para arquivar depois.</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn btn-secondary">Cancelar</button><button class="btn btn-primary">Aplicar envio</button></div></div>
+  </div>
+
+  <h2>Bot (mensagem e botões)</h2>
+  <div class="chat">
+    <div class="bubble">
+      <b>MARIA DAS DORES SOUZA</b><br>Código <span class="code">1200000001</span> · Fornecedor <span class="code">120000</span><br><br>
+      Fazenda Exemplo, zona rural<br>Cidade Exemplo · NSG<br><br>
+      Tanque&nbsp;1.000&nbsp;L · Média&nbsp;258&nbsp;L/dia · Plano&nbsp;268&nbsp;L<br>Último atendimento: 09/10/2026, coleta&nbsp;de&nbsp;201&nbsp;L<br><br>
+      Rotas: <b>55001 D</b> (6ª parada), <b>55106 R</b> (3ª parada)<br><span class="muted">Dados de 05/12/2026</span>
+    </div>
+    <div class="kb"><span>Mapa</span><span>Como chegar</span><span>Baixar KML</span><span>Rotas (2)</span></div>
+  </div>
+</div>
+</body>
+</html>

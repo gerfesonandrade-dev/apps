@@ -212,7 +212,7 @@ hora da aplicação. O comando fica como alias que responde a data do último en
   originais são apagados depois de N dias (padrão 90, ver perguntas) e o `route/scrub` limpa os
   KML de rota. `search_log` pode conter o nome buscado, por isso a retenção curta. A chave de instalação e o PIN não entram em log nem em repositório.
 - **Duplicidade.** Mesmo código com coordenadas diferentes, mesmo produtor em várias rotas,
-  produtores com sufixo (`1286340001` e `1286340002` com o mesmo nome). Não deduplicar por nome.
+  produtores com o mesmo nome e códigos que só diferem no sufixo (`…0001` e `…0002`). Não deduplicar por nome.
 - **Fuso e formato.** Datas `dd/mm/aaaa`, UTC no banco, exibição em `America/Sao_Paulo`.
   `lon,lat` no KML, `lat,lon` na tela.
 - **Busca.** `unaccent` não é `IMMUTABLE`: por isso o `hob_norm` embrulha a função, senão
@@ -225,7 +225,7 @@ hora da aplicação. O comando fica como alias que responde a data do último en
 
 - **Testes de referência do importador (F-057).** Os 761 KML reais e os números do `VALIDACAO.md`
   viram teste automático: 697 locais de produtores, 64 rotas, as 4 apoios com latitude inválida,
-  a rota 55001 D com 17 produtores em sequência, o produtor 1311270001 em 55106 R e 55107 R, e o
+  a rota 55001 D com 17 produtores em sequência, um produtor presente em 55106 R e 55107 R, e o
   download da rota com os mesmos bytes. Roda a cada mudança no importador.
 - **Testes do banco.** O `schema.sql` tem um teste de fumaça (busca, claim, arquivar e restaurar,
   apagar, privilégios) que roda num Postgres limpo; as funções com PostGIS precisam ser testadas
@@ -249,7 +249,7 @@ hora da aplicação. O comando fica como alias que responde a data do último en
 | **M5 · could** | Perto de mim, mapa geral, configurações, alerta de dados velhos, API do SmartQuestion | B09 (nova), S11, S13 | `app_settings` | `/api/producers/near`, `/api/settings` | F-024, F-040, F-047..F-049 (F-058 adiado) |
 | **Virada** | Rodar o novo bot em paralelo, comparar as mesmas consultas (códigos, nomes, `rota 55001`, `rota 55106 R`), trocar o webhook do bot e desligar o PHP | todos | — | — | — |
 
-**Critério de aceite do M0:** `1286320001` e `Ricardo Gomes` devolvem o mesmo produtor que o
+**Critério de aceite do M0:** um produtor de referência (código e nome definidos nos testes, fora deste documento) devolve o mesmo produtor que o
 bot atual, com as mesmas coordenadas.
 
 ## 7. Três maiores riscos

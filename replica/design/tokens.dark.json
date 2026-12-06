@@ -1,0 +1,167 @@
+{
+  "_about": "ROTAS HOB design tokens (escuro). Papéis, não cores: o rebrand muda só os valores. Checar: python3 contrast.py <arquivo>",
+  "color": {
+    "bg": "#0f1716",
+    "surface": "#172220",
+    "surface-raised": "#1e2d2b",
+    "border": "#2b3d3a",
+    "border-input": "#7f918d",
+    "text": "#eaf2f0",
+    "text-muted": "#a5b5b1",
+    "accent": "#4cc4be",
+    "accent-hover": "#7ad8d3",
+    "on-accent": "#062321",
+    "accent-subtle": "#123a38",
+    "on-accent-subtle": "#bff0ec",
+    "danger": "#ff8a80",
+    "on-danger": "#3b0a07",
+    "danger-subtle": "#3d1714",
+    "on-danger-subtle": "#ffc9c4",
+    "success": "#5fd68e",
+    "success-subtle": "#11331f",
+    "on-success-subtle": "#bff0d3",
+    "warning": "#f5b94a",
+    "warning-subtle": "#3a2a08",
+    "on-warning-subtle": "#ffe2a3",
+    "focus-ring": "#7aa7ff",
+    "map-route": "#4cc4be",
+    "map-stop": "#8fb2ff",
+    "map-support": "#f0a050",
+    "map-invalid": "#ff8a80",
+    "on-map-marker": "#0f1716"
+  },
+  "pairs": [
+    [
+      "text",
+      "bg"
+    ],
+    [
+      "text",
+      "surface"
+    ],
+    [
+      "text",
+      "surface-raised"
+    ],
+    [
+      "text-muted",
+      "bg"
+    ],
+    [
+      "text-muted",
+      "surface"
+    ],
+    [
+      "text-muted",
+      "surface-raised"
+    ],
+    [
+      "on-accent",
+      "accent"
+    ],
+    [
+      "on-accent",
+      "accent-hover"
+    ],
+    [
+      "accent",
+      "bg"
+    ],
+    [
+      "accent",
+      "surface"
+    ],
+    [
+      "on-accent-subtle",
+      "accent-subtle"
+    ],
+    [
+      "danger",
+      "bg"
+    ],
+    [
+      "danger",
+      "surface"
+    ],
+    [
+      "on-danger",
+      "danger"
+    ],
+    [
+      "on-danger-subtle",
+      "danger-subtle"
+    ],
+    [
+      "success",
+      "bg"
+    ],
+    [
+      "success",
+      "surface"
+    ],
+    [
+      "on-success-subtle",
+      "success-subtle"
+    ],
+    [
+      "warning",
+      "bg"
+    ],
+    [
+      "warning",
+      "surface"
+    ],
+    [
+      "on-warning-subtle",
+      "warning-subtle"
+    ],
+    [
+      "border-input",
+      "bg",
+      "ui"
+    ],
+    [
+      "border-input",
+      "surface",
+      "ui"
+    ],
+    [
+      "focus-ring",
+      "bg",
+      "ui"
+    ],
+    [
+      "focus-ring",
+      "surface",
+      "ui"
+    ],
+    [
+      "map-route",
+      "bg",
+      "ui"
+    ],
+    [
+      "map-stop",
+      "bg",
+      "ui"
+    ],
+    [
+      "map-support",
+      "bg",
+      "ui"
+    ],
+    [
+      "map-invalid",
+      "bg",
+      "ui"
+    ],
+    [
+      "on-map-marker",
+      "map-stop"
+    ],
+    [
+      "on-map-marker",
+      "map-support"
+    ]
+  ]
+}

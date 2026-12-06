@@ -176,7 +176,7 @@ create index on import_changes (batch_id, entity, change);
 
 create table producers (
   id                    uuid primary key default gen_random_uuid(),
-  code                  text not null unique check (code ~ '^[0-9]+$'),   -- "1289420001"
+  code                  text not null unique check (code ~ '^[0-9]+$'),   -- "1200000001"
   supplier_code         text,                                             -- "128942" (código curto)
   name                  text not null,
   address               text,
@@ -335,7 +335,7 @@ create table route_stops (
   kind              text not null check (kind in ('produtor','apoio')),
   producer_id       uuid references producers(id) on delete set null,
   support_point_id  uuid references support_points(id) on delete set null,
-  name_raw          text not null,            -- "1290500001 - PABLO VINICIUS SOUSA RIBEIRO"
+  name_raw          text not null,            -- "1200000001 - NOME DO PRODUTOR"
   lat               numeric,
   lon               numeric,
   is_valid          boolean generated always as

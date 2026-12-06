@@ -80,7 +80,7 @@ garagem. Aparecem como primeira e última parada da rota.
 ### Regras e armadilhas observadas
 
 - KML grava **`lon,lat`** (longitude primeiro).
-- Um mesmo produtor aparece em várias rotas (1311270001 está em 55106 R e 55107 R) e, às vezes,
+- Um mesmo produtor aparece em várias rotas (há produtor presente em 55106 R e 55107 R) e, às vezes,
   com **coordenadas diferentes** para o mesmo código. A regra do bot é manter todas, sem escolher.
 - 46 ocorrências de 4 apoios (BALSA, CORDEIRO TRANSP, LBV MONTEIROPOLIS, EM FRENT POSTO CAMIL)
   têm latitude fora de −90..+90. Regra: não corrigir, ignorar no mapa e na busca, avisar na
