@@ -6,8 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryData } from '@/lib/data/memory';
 import { PostgresData } from '@/lib/data/postgres';
 import type { DataLayer } from '@/lib/data/types';
+import { applyBatch, createRouteBatch } from '@/lib/import/batches';
 import { applyProducers } from '@/lib/import/producers';
-import { loadFixtureProducers } from './helpers';
+import { unpackUpload } from '@/lib/import/upload';
+import { parseRoutesKml } from '@/lib/kml/routes';
+import { loadFixtureProducers, ROUTES_FIXTURE } from './helpers';
 
 const url = process.env.TEST_DATABASE_URL;
 const producers = loadFixtureProducers();
@@ -15,6 +18,7 @@ const producers = loadFixtureProducers();
 async function memory(): Promise<{ data: DataLayer; close: () => Promise<void> }> {
   const d = new MemoryData({ dataAsOf: '2026-12-05T16:27:00.000Z' });
   d.loadProducers(producers);
+  d.loadRoutes(parseRoutesKml(ROUTES_FIXTURE).routes);
   return { data: d, close: async () => {} };
 }
 
@@ -22,11 +26,14 @@ async function pg(): Promise<{ data: DataLayer; close: () => Promise<void> }> {
   if (!url) throw new Error('sem TEST_DATABASE_URL');
   if (!/test/i.test(new URL(url).pathname)) throw new Error('TEST_DATABASE_URL precisa apontar para um banco com "test" no nome (os dados são apagados)');
   const sql = postgres(url, { max: 3, prepare: false, onnotice: () => {} });
-  await sql`truncate import_batches, producers, regions, subregions, supervisors, app_users, tg_updates, audit_log, producer_erasures, search_log cascade`;
+  await sql`truncate import_batches, producers, routes, support_points, regions, subregions, supervisors, app_users, tg_updates, audit_log, producer_erasures, search_log cascade`;
   await applyProducers(sql, producers, {
     filename: 'fixtures', sha256: createHash('sha256').update(String(Math.random())).digest('hex'),
     sizeBytes: 1, fileCount: producers.length, dataAsOf: new Date('2026-12-05T16:27:00Z'),
   });
+  const raw = Buffer.from(ROUTES_FIXTURE, 'utf8');
+  const { id } = await createRouteBatch(sql, { filename: 'rotas.kml', kmls: unpackUpload('rotas.kml', raw).kmls, raw, uploadedBy: null });
+  await applyBatch(sql, id, null);
   return { data: new PostgresData(sql), close: () => sql.end() };
 }
 
@@ -229,4 +236,56 @@ describe.each(targets)('painel: um link por vez e limpeza (%s)', (_n, make) => {
       expect((await data.getPanelSession(boa.token))?.id).toBe(u.id);
     } finally { await close(); }
   });
+});
+
+describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
+  let data: DataLayer;
+  let close: () => Promise<void>;
+  beforeAll(async () => { ({ data, close } = await make()); });
+  afterAll(async () => { await close(); });
+  const first = async (q: string) => (await data.searchProducers(q)).items[0]!;
+
+    it('lista as rotas vigentes em ordem, com contagens, e busca por código ou rótulo', async () => {
+      const all = await data.listRoutes();
+      expect(all.total).toBe(3);
+      expect(all.items.map((r) => r.label)).toEqual(['55901 D', '55902 D', '55903 R']);
+      expect(all.items[1]).toMatchObject({ stopCount: 8, producerCount: 5, supportCount: 3, distanceKm: 51.2 });
+      expect((await data.listRoutes({ q: '55903 r' })).items.map((r) => r.label)).toEqual(['55903 R']);
+      expect((await data.listRoutes({ q: '5590', limit: 2 })).items).toHaveLength(2);
+      expect((await data.listRoutes({ q: '5590', limit: 2, offset: 2 })).items).toHaveLength(1);
+      expect((await data.listRoutes({ q: '%' })).total).toBe(0);
+      expect((await data.listRoutes({ q: '99999' })).total).toBe(0);
+    });
+    it('mostra as paradas na ordem e liga o produtor cadastrado', async () => {
+      const r = (await data.listRoutes({ q: '55901' })).items[0]!;
+      const d = (await data.getRoute(r.id))!;
+      expect(d.stops.map((s) => s.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(d.stops[0]).toMatchObject({ kind: 'apoio', code: 'LAT-TST', name: 'LATICINIO TESTE', supportKind: 'laticinio' });
+      expect(d.stops[1]).toMatchObject({ kind: 'produtor', code: '1200000001', name: 'MARIA DAS DORES EXEMPLO' });
+      expect(d.stops[1]!.producerId).toBeTruthy();
+      expect(d.stops[1]!.coord).toMatchObject({ valid: true });
+    });
+    it('apoio com latitude inválida aparece, marcado inválido', async () => {
+      const r = (await data.listRoutes({ q: '55902' })).items[0]!;
+      const balsa = (await data.getRoute(r.id))!.stops.find((s) => s.name === 'BALSA TESTE')!;
+      expect(balsa.coord).toEqual({ lat: -310.5, lon: -37.52, valid: false });
+    });
+    it('rota inexistente ou id malformado dá null', async () => {
+      expect(await data.getRoute('nao-existe')).toBeNull();
+      expect(await data.getRouteKml('nao-existe')).toBeNull();
+      expect(await data.getRoute('00000000-0000-0000-0000-000000000000')).toBeNull();
+    });
+    it('o produtor sabe em quais rotas está', async () => {
+      const maria = await first('1200000001');
+      expect((await data.getProducerRoutes(maria.id)).map((x) => `${x.label}#${x.seq}`)).toEqual(['55901 D#2', '55903 R#2']);
+    });
+    it('o download traz o trecho da rota dentro de um KML válido', async () => {
+      const r = (await data.listRoutes({ q: '55903' })).items[0]!;
+      const kml = (await data.getRouteKml(r.id))!;
+      expect(kml.filename).toBe('rota-55903-R.kml');
+      expect(parseRoutesKml(kml.xml).routes[0]!.kmlSha256).toBe(parseRoutesKml(ROUTES_FIXTURE).routes[2]!.kmlSha256);
+    });
+    it('conta as rotas nas estatísticas', async () => {
+      expect((await data.stats()).routes).toBe(3);
+    });
 });

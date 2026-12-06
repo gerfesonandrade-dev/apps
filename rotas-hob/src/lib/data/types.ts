@@ -53,6 +53,79 @@ export interface ProducerRoute {
   seq: number;
 }
 
+export type SupportKind = 'apoio' | 'laticinio' | 'lavador' | 'balsa' | 'garagem' | 'outro';
+
+/** Aviso ou erro achado ao ler um arquivo; vira uma linha de import_issues. */
+export interface ParseIssue {
+  severity: 'erro' | 'aviso' | 'info';
+  code: string;
+  message: string;
+  /** produtor, apoio ou rota a que o aviso se refere */
+  ref?: string;
+}
+
+export interface RouteStopInput {
+  /** posição na rota, a partir de 1 */
+  seq: number;
+  kind: 'produtor' | 'apoio';
+  /** nome como veio no KML ("1200000001 - NOME" ou "LAT-XX - LATICÍNIO") */
+  nameRaw: string;
+  /** código do produtor, ou código do apoio quando o nome traz um */
+  code?: string;
+  name: string;
+  supportKind?: SupportKind;
+  /** null quando o ponto não tem coordenada legível */
+  coord: Coord | null;
+}
+
+export interface RouteInput {
+  code: string;
+  /** "D", "R" ou "" */
+  suffix: string;
+  label: string;
+  /** nome da pasta no KML, como veio */
+  folderName: string;
+  plannedAt?: string;
+  endedAt?: string;
+  distanceKm?: number;
+  /** "Trajeto Planejado" */
+  track?: Coord[];
+  stops: RouteStopInput[];
+  /** o trecho <Folder> da rota, byte a byte como veio */
+  kmlXml: string;
+  kmlSha256: string;
+}
+
+export interface RouteSummary {
+  id: string;
+  label: string;
+  code: string;
+  suffix: string;
+  plannedAt?: string;
+  endedAt?: string;
+  distanceKm?: number;
+  stopCount: number;
+  producerCount: number;
+  supportCount: number;
+  /** data do arquivo que trouxe a versão vigente */
+  dataAsOf?: string;
+}
+
+export interface RouteStopView {
+  seq: number;
+  kind: 'produtor' | 'apoio';
+  name: string;
+  code?: string;
+  supportKind?: SupportKind;
+  /** produtor cadastrado (some se o produtor ainda não foi importado ou foi apagado) */
+  producerId?: string;
+  coord: Coord | null;
+}
+
+export interface RouteDetail extends RouteSummary {
+  stops: RouteStopView[];
+}
+
 export type Role = 'admin' | 'consulta';
 export type UserStatus = 'pendente' | 'ativo' | 'revogado';
 
@@ -104,6 +177,12 @@ export interface DataLayer {
   getProducer(id: string): Promise<Producer | null>;
   getProducerRoutes(id: string): Promise<ProducerRoute[]>;
   stats(): Promise<Stats>;
+
+  // rotas (versão vigente de cada uma)
+  listRoutes(opts?: { q?: string; limit?: number; offset?: number }): Promise<{ items: RouteSummary[]; total: number }>;
+  getRoute(id: string): Promise<RouteDetail | null>;
+  /** KML da rota como veio, embrulhado num <kml> válido para download. */
+  getRouteKml(id: string): Promise<{ filename: string; xml: string } | null>;
 
   // usuários e PIN
   getUserByTelegramId(telegramId: number): Promise<AppUser | null>;

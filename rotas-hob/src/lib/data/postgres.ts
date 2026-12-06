@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
+import { parseProducerName } from '../kml/producer';
+import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
-  Role, SearchResult, Stats, UserStatus,
+  Role, RouteDetail, RouteStopView, RouteSummary, SearchResult, Stats, SupportKind, UserStatus,
 } from './types';
 
 type Sql = postgres.Sql;
@@ -110,6 +112,81 @@ export class PostgresData implements DataLayer {
     const rows = await this.sql<Row[]>`
       select route_label, seq from v_producer_routes where producer_id = ${id} order by route_label, seq`;
     return rows.map((r) => ({ label: r.route_label, seq: Number(r.seq) }));
+  }
+
+  // ---- rotas (sempre a versão vigente)
+  private routeSummary(r: Row): RouteSummary {
+    return {
+      id: r.id, label: r.label, code: r.code, suffix: r.suffix,
+      ...(r.planned_at ? { plannedAt: new Date(r.planned_at).toISOString() } : {}),
+      ...(r.ended_at ? { endedAt: new Date(r.ended_at).toISOString() } : {}),
+      ...(r.distance_km !== null && r.distance_km !== undefined ? { distanceKm: Number(r.distance_km) } : {}),
+      stopCount: Number(r.stop_count), producerCount: Number(r.producer_count), supportCount: Number(r.support_count),
+      ...(r.data_as_of ? { dataAsOf: new Date(r.data_as_of).toISOString() } : {}),
+    };
+  }
+
+  async listRoutes(opts: { q?: string; limit?: number; offset?: number } = {}): Promise<{ items: RouteSummary[]; total: number }> {
+    const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
+    const offset = Math.max(opts.offset ?? 0, 0);
+    const q = (opts.q ?? '').replace(/\s+/g, '');
+    const rows = await this.sql<Row[]>`
+      select r.id, r.label, r.code, r.suffix, rv.planned_at, rv.ended_at, rv.distance_km, b.applied_at as data_as_of,
+        count(s.id) as stop_count,
+        count(s.id) filter (where s.kind = 'produtor') as producer_count,
+        count(s.id) filter (where s.kind = 'apoio') as support_count,
+        count(*) over () as total
+      from routes r
+      join route_versions rv on rv.route_id = r.id and rv.is_current
+      join import_batches b on b.id = rv.batch_id
+      left join route_stops s on s.route_version_id = rv.id
+      where r.active and (${q} = '' or replace(r.label, ' ', '') ilike '%' || hob_like_escape(${q}) || '%')
+      group by r.id, rv.id, b.applied_at
+      order by r.code, r.suffix
+      limit ${limit} offset ${offset}`;
+    return { items: rows.map((r) => this.routeSummary(r)), total: rows.length ? Number(rows[0]!.total) : 0 };
+  }
+
+  async getRoute(id: string): Promise<RouteDetail | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const [r] = await this.sql<Row[]>`
+      select r.id, r.label, r.code, r.suffix, rv.id as version_id, rv.planned_at, rv.ended_at, rv.distance_km, b.applied_at as data_as_of,
+        (select count(*) from route_stops s where s.route_version_id = rv.id) as stop_count,
+        (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'produtor') as producer_count,
+        (select count(*) from route_stops s where s.route_version_id = rv.id and s.kind = 'apoio') as support_count
+      from routes r
+      join route_versions rv on rv.route_id = r.id and rv.is_current
+      join import_batches b on b.id = rv.batch_id
+      where r.id = ${id} and r.active`;
+    if (!r) return null;
+    const rows = await this.sql<Row[]>`
+      select s.seq, s.kind, s.name_raw, s.producer_id, s.lat, s.lon, s.is_valid,
+             p.code as p_code, p.name as p_name, sp.code as sp_code, sp.name as sp_name, sp.kind as sp_kind
+      from route_stops s
+      left join producers p on p.id = s.producer_id
+      left join support_points sp on sp.id = s.support_point_id
+      where s.route_version_id = ${r.version_id}
+      order by s.seq`;
+    const stops: RouteStopView[] = rows.map((s) => {
+      const coord: Coord | null = s.lat === null || s.lon === null ? null : { lat: Number(s.lat), lon: Number(s.lon), valid: s.is_valid };
+      if (s.kind === 'produtor') {
+        const parsed = parseProducerName(s.name_raw);
+        const code = s.p_code ?? parsed?.code;
+        return { seq: s.seq, kind: 'produtor', name: s.p_name ?? parsed?.name ?? s.name_raw, ...(code ? { code } : {}), ...(s.producer_id ? { producerId: s.producer_id } : {}), coord };
+      }
+      const sp = splitSupportName(s.name_raw);
+      const code = s.sp_code ?? sp.code;
+      return { seq: s.seq, kind: 'apoio', name: s.sp_name ?? sp.name, ...(code ? { code } : {}), supportKind: (s.sp_kind ?? supportKind(s.name_raw)) as SupportKind, coord };
+    });
+    return { ...this.routeSummary(r), stops };
+  }
+
+  async getRouteKml(id: string): Promise<{ filename: string; xml: string } | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const [r] = await this.sql<Row[]>`
+      select r.label, rv.kml_xml from routes r join route_versions rv on rv.route_id = r.id and rv.is_current
+      where r.id = ${id} and r.active`;
+    return r ? { filename: `rota-${String(r.label).replace(/\s+/g, '-')}.kml`, xml: wrapRouteKml(r.kml_xml) } : null;
   }
 
   async stats(): Promise<Stats> {

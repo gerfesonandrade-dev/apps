@@ -4,6 +4,7 @@ import { parseProducerKml } from '@/lib/kml/producer';
 import { MemoryData } from '@/lib/data/memory';
 
 export const FIXTURES = join(__dirname, '..', 'fixtures', 'producers');
+export const ROUTES_FIXTURE = readFileSync(join(__dirname, '..', 'fixtures', 'routes', 'rotas_exemplo.kml'), 'utf8');
 
 export function loadFixtureProducers() {
   return readdirSync(FIXTURES)

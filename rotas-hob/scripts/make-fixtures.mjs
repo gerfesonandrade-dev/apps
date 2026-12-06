@@ -14,6 +14,8 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 
+const meta = {};   // n → { code, name, lat, lon } da primeira geração (as rotas de exemplo reutilizam)
+
 function producer(n, o = {}) {
   const supplier = 120000 + (n - 1);
   const code = `${supplier}0001`;
@@ -22,6 +24,7 @@ function producer(n, o = {}) {
   const lat = o.lat ?? -10.13 + (rnd() - 0.5) * 0.4;
   const lon = o.lon ?? -37.58 + (rnd() - 0.5) * 0.4;
   const kind = o.kind ?? pick(kinds);
+  meta[n] ??= { code, name, lat, lon };
   const day = String(1 + (n % 27)).padStart(2, '0');
   const lines = [
     `FAZENDA EXEMPLO ${n} ZONA RURAL 49000-000`,
@@ -81,3 +84,57 @@ files['produtor_latitude_invalida.kml'] = wrap('1299990001 - latitude inválida'
   producer(9999, { name: 'JOAO COORDENADA INVALIDA EXEMPLO', lat: -310.5, lon: -37.1 }));
 for (const [f, c] of Object.entries(files)) writeFileSync(`fixtures/producers/${f}`, c);
 console.log(Object.keys(files).length, 'arquivos em fixtures/producers');
+
+// ---- Rotas (export combinado): uma pasta por rota, com trajeto e pontos planejados.
+// Tudo inventado: apoios, códigos e trajetos. O produtor 1 aparece na rota 55903 R em OUTRA
+// coordenada, e há um produtor que não existe na base (código 1299990099).
+const apoios = {
+  lat: ['LAT-TST - LATICINIO TESTE', -37.5, -10.2],
+  lvd: ['TST001-LVD', -37.51, -10.21],
+  balsa: ['BALSA TESTE', -37.52, -310.5],   // latitude fora da faixa: gravada como veio
+  garagem: ['GARAGEM EXEMPLO', -37.53, -10.22],
+};
+const stop = (name, lon, lat, desc = '') => `        <Placemark><name>${esc(name)}</name>
+          <description>${esc(desc)}</description>
+          <Point><coordinates>${lon},${lat},0 </coordinates></Point>
+        </Placemark>`;
+const ap = (k) => stop(apoios[k][0], apoios[k][1], apoios[k][2]);
+const pr = (n, o = {}) => {
+  const m = meta[n];
+  return stop(`${m.code} - ${m.name}`, o.lon ?? m.lon.toFixed(7), o.lat ?? m.lat.toFixed(7), `Ordem de visita ${o.ord ?? n}`);
+};
+function route(label, planned, ended, km, stops, coords) {
+  return `    <Folder><name>${label} - ${label} - ${planned} - ${ended}</name>
+      <Folder><name>Trajeto Planejado</name>
+        <Placemark><name>Trajeto Planejado</name>
+          <description>${esc(`Distância: ${km} km`)}</description>
+          <LineString><tessellate>1</tessellate><coordinates>${coords.join(' ')}</coordinates></LineString>
+        </Placemark>
+      </Folder>
+      <Folder><name>Pontos Planejados</name>
+${stops.join('\n')}
+      </Folder>
+    </Folder>`;
+}
+const trk = (...ns) => ns.map((n) => `${meta[n].lon.toFixed(7)},${meta[n].lat.toFixed(7)},0`);
+const rotas = [
+  route('55901 D', '04/12/2026 16:42', 'Sem dt. fim', '38.5',
+    [ap('lat'), pr(1), pr(2), pr(3), pr(4), pr(5), ap('lat')],
+    ['-37.5,-10.2,0', ...trk(1, 2, 3, 4, 5), '-37.5,-10.2,0']),
+  route('55902 D', '04/12/2026 17:05', '05/12/2026 03:30', '51.2',
+    [ap('lat'), pr(6), pr(7), ap('balsa'), pr(8), pr(9), pr(10), ap('lvd')],
+    ['-37.5,-10.2,0', ...trk(6, 7, 8, 9, 10), '-37.51,-10.21,0']),
+  route('55903 R', '05/12/2026 06:10', 'Sem dt. fim', '12.8',
+    [ap('garagem'), pr(1, { lon: '-37.6000000', lat: '-10.2000000' }), pr(11), stop('1299990099 - PRODUTOR FORA DA BASE EXEMPLO', '-37.55', '-10.15'), ap('lat')],
+    ['-37.53,-10.22,0', '-37.6,-10.2,0', ...trk(11), '-37.5,-10.2,0']),
+];
+mkdirSync('fixtures/routes', { recursive: true });
+writeFileSync('fixtures/routes/rotas_exemplo.kml', `<?xml version='1.0' encoding='UTF-8'?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Rotas de exemplo</name>
+${rotas.join('\n')}
+  </Document>
+</kml>
+`);
+console.log(rotas.length, 'rotas em fixtures/routes');

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getSql } from '../db';
 import { parseProducerKml } from '../kml/producer';
+import { parseRoutesKml } from '../kml/routes';
 import { MemoryData } from './memory';
 import { PostgresData } from './postgres';
 import type { DataLayer } from './types';
@@ -26,6 +27,10 @@ export function getData(): DataLayer {
   const dir = join(process.cwd(), 'fixtures', 'producers');
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.kml')).sort()) {
     data.loadProducers(parseProducerKml(readFileSync(join(dir, f), 'utf8')).producers);
+  }
+  const routesDir = join(process.cwd(), 'fixtures', 'routes');
+  for (const f of readdirSync(routesDir).filter((x) => x.endsWith('.kml')).sort()) {
+    data.loadRoutes(parseRoutesKml(readFileSync(join(routesDir, f), 'utf8')).routes);
   }
   g.__hobData = data;
   return data;

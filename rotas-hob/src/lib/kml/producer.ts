@@ -1,4 +1,3 @@
-import { XMLParser } from 'fast-xml-parser';
 import type { Coord, ProducerInput, Supervisor } from '../data/types';
 import {
   parseBool,
@@ -8,13 +7,7 @@ import {
   parseNumber,
 } from './description';
 import { assertSafeXml } from './safe';
-
-const parser = new XMLParser({
-  ignoreAttributes: true,
-  parseTagValue: false, // nada de converter "0123" em número
-  processEntities: true, // o <description> chega como HTML escapado
-  isArray: (name) => name === 'Placemark' || name === 'Folder',
-});
+import { kmlParser as parser } from './xml';
 
 /** KML grava "lon,lat,alt". Devolve lat/lon na ordem certa e se estão na faixa. */
 export function parseCoordinates(raw: string | undefined): Coord | null {
@@ -68,6 +61,13 @@ export function collectPlacemarks(xml: string): RawPlacemark[] {
 }
 
 const NAME_RE = /^(\d{6,12})\s*-\s*(.+)$/;
+
+/** "1200000001 - NOME" → código e nome; null se o texto não segue o formato. */
+export function parseProducerName(raw: string): { code: string; name: string } | null {
+  const m = NAME_RE.exec(raw.trim());
+  if (!m || !m[1] || !m[2]) return null;
+  return { code: m[1], name: m[2].trim().replace(/\s{2,}/g, ' ') };
+}
 
 function supervisor(
   f: Record<string, string>,

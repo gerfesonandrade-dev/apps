@@ -1,0 +1,116 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Rotas de exemplo</name>
+    <Folder><name>55901 D - 55901 D - 04/12/2026 16:42 - Sem dt. fim</name>
+      <Folder><name>Trajeto Planejado</name>
+        <Placemark><name>Trajeto Planejado</name>
+          <description>Distância: 38.5 km</description>
+          <LineString><tessellate>1</tessellate><coordinates>-37.5,-10.2,0 -37.5840883,-10.1306733,0 -37.5419091,-10.3299371,0 -37.6488686,-10.0197240,0 -37.6981651,-9.9938627,0 -37.5132134,-10.2997569,0 -37.5,-10.2,0</coordinates></LineString>
+        </Placemark>
+      </Folder>
+      <Folder><name>Pontos Planejados</name>
+        <Placemark><name>LAT-TST - LATICINIO TESTE</name>
+          <description></description>
+          <Point><coordinates>-37.5,-10.2,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200000001 - MARIA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 1</description>
+          <Point><coordinates>-37.5840883,-10.1306733,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200010001 - ANA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 2</description>
+          <Point><coordinates>-37.5419091,-10.3299371,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200020001 - JOAO DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 3</description>
+          <Point><coordinates>-37.6488686,-10.0197240,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200030001 - LUCIA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 4</description>
+          <Point><coordinates>-37.6981651,-9.9938627,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200040001 - PEDRO DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 5</description>
+          <Point><coordinates>-37.5132134,-10.2997569,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>LAT-TST - LATICINIO TESTE</name>
+          <description></description>
+          <Point><coordinates>-37.5,-10.2,0 </coordinates></Point>
+        </Placemark>
+      </Folder>
+    </Folder>
+    <Folder><name>55902 D - 55902 D - 04/12/2026 17:05 - 05/12/2026 03:30</name>
+      <Folder><name>Trajeto Planejado</name>
+        <Placemark><name>Trajeto Planejado</name>
+          <description>Distância: 51.2 km</description>
+          <LineString><tessellate>1</tessellate><coordinates>-37.5,-10.2,0 -37.3937633,-10.2754251,0 -37.3870577,-10.2981135,0 -37.4877073,-10.2057040,0 -37.7567268,-10.1908352,0 -37.5382999,-10.2663212,0 -37.51,-10.21,0</coordinates></LineString>
+        </Placemark>
+      </Folder>
+      <Folder><name>Pontos Planejados</name>
+        <Placemark><name>LAT-TST - LATICINIO TESTE</name>
+          <description></description>
+          <Point><coordinates>-37.5,-10.2,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200050001 - RITA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 6</description>
+          <Point><coordinates>-37.3937633,-10.2754251,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200060001 - CARLOS DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 7</description>
+          <Point><coordinates>-37.3870577,-10.2981135,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>BALSA TESTE</name>
+          <description></description>
+          <Point><coordinates>-37.52,-310.5,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200070001 - TEREZA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 8</description>
+          <Point><coordinates>-37.4877073,-10.2057040,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200080001 - PAULO DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 9</description>
+          <Point><coordinates>-37.7567268,-10.1908352,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200090001 - ELZA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 10</description>
+          <Point><coordinates>-37.5382999,-10.2663212,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>TST001-LVD</name>
+          <description></description>
+          <Point><coordinates>-37.51,-10.21,0 </coordinates></Point>
+        </Placemark>
+      </Folder>
+    </Folder>
+    <Folder><name>55903 R - 55903 R - 05/12/2026 06:10 - Sem dt. fim</name>
+      <Folder><name>Trajeto Planejado</name>
+        <Placemark><name>Trajeto Planejado</name>
+          <description>Distância: 12.8 km</description>
+          <LineString><tessellate>1</tessellate><coordinates>-37.53,-10.22,0 -37.6,-10.2,0 -37.4560362,-10.0004041,0 -37.5,-10.2,0</coordinates></LineString>
+        </Placemark>
+      </Folder>
+      <Folder><name>Pontos Planejados</name>
+        <Placemark><name>GARAGEM EXEMPLO</name>
+          <description></description>
+          <Point><coordinates>-37.53,-10.22,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200000001 - MARIA DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 1</description>
+          <Point><coordinates>-37.6000000,-10.2000000,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1200100001 - MANOEL DAS DORES EXEMPLO</name>
+          <description>Ordem de visita 11</description>
+          <Point><coordinates>-37.4560362,-10.0004041,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>1299990099 - PRODUTOR FORA DA BASE EXEMPLO</name>
+          <description></description>
+          <Point><coordinates>-37.55,-10.15,0 </coordinates></Point>
+        </Placemark>
+        <Placemark><name>LAT-TST - LATICINIO TESTE</name>
+          <description></description>
+          <Point><coordinates>-37.5,-10.2,0 </coordinates></Point>
+        </Placemark>
+      </Folder>
+    </Folder>
+  </Document>
+</kml>

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
-  Role, SearchResult, Stats, UserStatus,
+  Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
 } from './types';
 
 /** Texto de busca: minúsculo, sem acento, espaços colapsados (mesma regra do hob_norm do SQL). */
@@ -22,6 +23,7 @@ export interface MemoryOptions {
 export class MemoryData implements DataLayer {
   private producers = new Map<string, Producer>();
   private routes = new Map<string, ProducerRoute[]>();
+  private routeStore = new Map<string, { detail: RouteDetail; kmlXml: string }>();
   private users = new Map<string, AppUser>();
   private pins = new Map<string, PinState>();
   private updates = new Map<number, { receivedAt: number; done: boolean }>();
@@ -65,6 +67,62 @@ export class MemoryData implements DataLayer {
     this.routes.set(code, routes);
   }
 
+  /** Aplica rotas (a versão nova de uma rota substitui a anterior). Também alimenta "rotas do produtor". */
+  loadRoutes(inputs: RouteInput[], dataAsOf?: string): void {
+    const byCode = new Map([...this.producers.values()].map((p) => [p.code, p]));
+    for (const r of inputs) {
+      const stops = r.stops.map((s) => {
+        const p = s.kind === 'produtor' && s.code ? byCode.get(s.code) : undefined;
+        return {
+          seq: s.seq, kind: s.kind, name: p?.name ?? s.name,
+          ...(s.code ? { code: s.code } : {}),
+          ...(s.supportKind ? { supportKind: s.supportKind } : {}),
+          ...(p ? { producerId: p.id } : {}),
+          coord: s.coord,
+        };
+      });
+      const id = `r-${r.label.replace(/\s+/g, '-')}`;
+      const detail: RouteDetail = {
+        id, label: r.label, code: r.code, suffix: r.suffix,
+        ...(r.plannedAt ? { plannedAt: r.plannedAt } : {}),
+        ...(r.endedAt ? { endedAt: r.endedAt } : {}),
+        ...(r.distanceKm !== undefined ? { distanceKm: r.distanceKm } : {}),
+        stopCount: stops.length,
+        producerCount: stops.filter((x) => x.kind === 'produtor').length,
+        supportCount: stops.filter((x) => x.kind === 'apoio').length,
+        ...((dataAsOf ?? this.dataAsOf) ? { dataAsOf: dataAsOf ?? this.dataAsOf } : {}),
+        stops,
+      };
+      this.routeStore.set(id, { detail, kmlXml: r.kmlXml });
+      for (const [code, list] of this.routes) this.routes.set(code, list.filter((x) => x.label !== r.label));
+      for (const s of stops) {
+        if (s.kind === 'produtor' && s.code && s.producerId) {
+          this.routes.set(s.code, [...(this.routes.get(s.code) ?? []), { label: r.label, seq: s.seq }]);
+        }
+      }
+    }
+  }
+
+  // ---- rotas
+  async listRoutes(opts: { q?: string; limit?: number; offset?: number } = {}): Promise<{ items: RouteSummary[]; total: number }> {
+    const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
+    const offset = Math.max(opts.offset ?? 0, 0);
+    const q = (opts.q ?? '').replace(/\s+/g, '').toLowerCase();
+    const all = [...this.routeStore.values()]
+      .map((r) => r.detail)
+      .filter((r) => !q || r.label.replace(/\s+/g, '').toLowerCase().includes(q))
+      .sort((a, b) => a.code.localeCompare(b.code) || a.suffix.localeCompare(b.suffix));
+    const items = all.slice(offset, offset + limit).map(({ stops: _s, ...summary }) => summary);
+    return { items, total: all.length };
+  }
+  async getRoute(id: string): Promise<RouteDetail | null> {
+    return this.routeStore.get(id)?.detail ?? null;
+  }
+  async getRouteKml(id: string): Promise<{ filename: string; xml: string } | null> {
+    const r = this.routeStore.get(id);
+    return r ? { filename: `rota-${r.detail.label.replace(/\s+/g, '-')}.kml`, xml: wrapRouteKml(r.kmlXml) } : null;
+  }
+
   // ---- produtores
   async searchProducers(query: string, opts: { limit?: number; offset?: number } = {}): Promise<SearchResult> {
     const limit = Math.min(Math.max(opts.limit ?? 8, 1), 50);
@@ -100,14 +158,14 @@ export class MemoryData implements DataLayer {
   }
   async getProducerRoutes(id: string): Promise<ProducerRoute[]> {
     const p = this.producers.get(id);
-    return p ? (this.routes.get(p.code) ?? []) : [];
+    return p ? [...(this.routes.get(p.code) ?? [])].sort((a, b) => a.label.localeCompare(b.label) || a.seq - b.seq) : [];
   }
   async stats(): Promise<Stats> {
     const all = [...this.producers.values()].filter((p) => p.active);
     return {
       producers: all.length,
       producersWithoutValidLocation: all.filter((p) => !p.locations.some((l) => l.valid)).length,
-      routes: new Set([...this.routes.values()].flat().map((r) => r.label)).size,
+      routes: this.routeStore.size || new Set([...this.routes.values()].flat().map((r) => r.label)).size,
       dataAsOf: this.dataAsOf,
     };
   }
