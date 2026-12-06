@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { CopyCode } from '@/components/ui/CopyCode';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { Alert } from '@/components/ui/Alert';
@@ -32,15 +34,16 @@ export default async function Produtor({ params }: { params: Promise<{ id: strin
       <Link href="/produtores" className="mb-3 inline-flex min-h-touch items-center gap-1 text-sm text-accent-text hover:underline">
         <ChevronLeft aria-hidden size={16} /> Produtores
       </Link>
-      <h1 className="text-xl font-bold break-words">{p.name}</h1>
-      <p className="mb-4 flex flex-wrap items-center gap-x-4 text-sm text-text-muted">
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">Código <CopyCode code={p.code} /></span>
-        {p.supplierCode && <span className="inline-flex items-center gap-1 whitespace-nowrap">Fornecedor <CopyCode code={p.supplierCode} /></span>}
-      </p>
+      <PageHeader eyebrow="Ficha do produtor" title={p.name}>
+        <p className="mb-0 mt-2 flex flex-wrap items-center gap-x-4 text-sm text-text-muted">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">Código <CopyCode code={p.code} /></span>
+          {p.supplierCode && <span className="inline-flex items-center gap-1 whitespace-nowrap">Fornecedor <CopyCode code={p.supplierCode} /></span>}
+        </p>
+      </PageHeader>
       {validCount === 0 && (
         <div className="mb-4"><Alert variant="warning" title="Localização inválida no arquivo.">O mapa não está disponível para este produtor.</Alert></div>
       )}
-      <dl className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-card">
+      <Card><dl className="m-0 flex flex-col gap-3">
         <KV k="Endereço" v={p.address} />
         <KV k="Cidade" v={[p.city, p.subregionName].filter(Boolean).join(' · ')} />
         <KV k="Tipo de coleta" v={p.collectionKind} />
@@ -61,7 +64,7 @@ export default async function Produtor({ params }: { params: Promise<{ id: strin
           </ul>
         } />
         <KV k="Dados de" v={fmtDate(p.dataAsOf)} />
-      </dl>
+      </dl></Card>
     </>
   );
 }

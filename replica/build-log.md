@@ -87,3 +87,5 @@ Lacunas (dependem da API do TLC): motivo de PC/NC não é enviado; só placas (s
 Segurança: o token do TLC tem acesso de serviço aos dados do administrador. Fica só no servidor (`TLC_API_TOKEN`).
 
 Mais difícil do que parecia: a primeira leitura faz 8 chamadas à API (~6 s); por isso o cache de 60 s com deduplicação e o skeleton na navegação.
+
+Mesmo estilo nas demais páginas (2026-12-06): `PageHeader` (sobretítulo + título Montserrat), lista e ficha de produtores em cartões, tabela com cabeçalho em caixa-alta, busca arredondada, estados vazio/carregando/não encontrado. Verificado: typecheck, 105 testes, build, axe 0 violações (claro/escuro, 390/1440), sem rolagem horizontal. As telas ainda em construção (Rotas, Mapa, Envios, Usuários, Auditoria, Configurações) usam o mesmo cartão e ganham conteúdo nos marcos M2 em diante.

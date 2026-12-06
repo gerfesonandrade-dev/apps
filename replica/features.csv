@@ -60,4 +60,4 @@ F-058,acesso,Limitar o usuário a sub-regiões (adiado para depois da v1),could,
 F-060,painel,"Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota)",must,S02,F06,pedido do usuário,partial,PC/NC sem motivo (a API não envia); sem nome de motorista (só placa); sem litros coletados
 F-061,painel,Menu lateral em trilho e busca rápida de produtor no topo,must,S02,F06,pedido do usuário,yes,
 F-062,painel,Conversa com o assistente SmartQuestion no painel (fechamento parcial),should,S02,F06,pedido do usuário,yes,"somente admin, comandos de leitura em lista fechada, 20 msgs/min"
-F-063,painel,Demais páginas no mesmo estilo do Início,should,S03-S13,F06,pedido do usuário,partial,Início e shell prontos; listas e fichas ainda no estilo anterior
+F-063,painel,Demais páginas no mesmo estilo do Início,should,S03-S13,F06,pedido do usuário,partial,"lista e ficha de produtores, telas em construção e componentes base no estilo novo; Rotas, Mapa, Envios, Usuários e Auditoria ganham o estilo ao serem construídas (M2+)"

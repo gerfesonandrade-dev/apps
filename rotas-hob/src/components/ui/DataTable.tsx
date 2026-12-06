@@ -12,13 +12,13 @@ export interface Column<T> {
 export function DataTable<T>({ columns, rows, rowKey, caption }: { columns: Column<T>[]; rows: T[]; rowKey: (r: T) => string; caption: string }) {
   return (
     <>
-      <div className="hidden overflow-hidden rounded-lg border border-border bg-surface-raised shadow-card md:block">
+      <div className="hidden overflow-hidden rounded-xl bg-surface-raised shadow-soft md:block">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} scope="col" className="border-b border-border px-3 py-2 text-left font-semibold text-text-muted">{c.header}</th>
+                <th key={c.key} scope="col" className="border-b border-border px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-muted">{c.header}</th>
               ))}
             </tr>
           </thead>
@@ -26,7 +26,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption }: { columns: Colu
             {rows.map((r) => (
               <tr key={rowKey(r)}>
                 {columns.map((c) => (
-                  <td key={c.key} className="h-12 border-b border-border px-3">{c.cell(r)}</td>
+                  <td key={c.key} className="h-14 border-b border-border px-4">{c.cell(r)}</td>
                 ))}
               </tr>
             ))}
@@ -35,7 +35,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption }: { columns: Colu
       </div>
       <ul className="flex flex-col gap-3 md:hidden" aria-label={caption}>
         {rows.map((r) => (
-          <li key={rowKey(r)} className="rounded-lg border border-border bg-surface-raised p-4 shadow-card">
+          <li key={rowKey(r)} className="rounded-xl bg-surface-raised p-4 shadow-soft">
             {columns.map((c) => (
               <div key={c.key} className={c.primary ? 'font-semibold' : 'mt-1 flex items-center justify-between gap-3 text-sm'}>
                 {!c.primary && <span className="text-text-muted">{c.header}</span>}

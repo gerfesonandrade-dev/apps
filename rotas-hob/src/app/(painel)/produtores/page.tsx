@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SearchX } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { CopyCode } from '@/components/ui/CopyCode';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -32,11 +34,13 @@ export default async function Produtores({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <h1 className="mb-4 font-display text-xl">Produtores</h1>
-      <SearchField action="/produtores" label="Buscar produtor" defaultValue={query} placeholder="Código ou nome" />
-      <p className="my-3 text-sm text-text-muted" aria-live="polite">
-        {res.total} {res.total === 1 ? 'produtor' : 'produtores'}{query ? ` para "${query}"` : ''}
-      </p>
+      <PageHeader eyebrow="Cadastro" title="Produtores" />
+      <Card className="mb-4">
+        <SearchField action="/produtores" label="Buscar produtor" defaultValue={query} placeholder="Código ou nome" />
+        <p className="mb-0 mt-3 text-sm text-text-muted" aria-live="polite">
+          {res.total} {res.total === 1 ? 'produtor' : 'produtores'}{query ? ` para "${query}"` : ''}
+        </p>
+      </Card>
       {res.items.length === 0 ? (
         <EmptyState icon={SearchX} title="Nada encontrado">
           Tente o código ou parte do nome, com pelo menos 2 letras.
