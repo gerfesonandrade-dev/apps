@@ -123,4 +123,19 @@ export interface DataLayer {
   getCallbackToken(token: string, userId: string): Promise<CallbackToken | null>;
   logSearch(userId: string, query: string, resultCount: number): Promise<void>;
   countRecentSearches(userId: string, sinceMs: number): Promise<number>;
+
+  // painel (login pelo Telegram: /painel gera um link de uso único)
+  createLoginToken(userId: string, ttlMs: number): Promise<string>;
+  /** troca o link por um usuário ativo e queima o link (uso único). */
+  consumeLoginToken(token: string): Promise<AppUser | null>;
+  createPanelSession(userId: string, ttlMs: number): Promise<{ token: string; expiresAt: number }>;
+  /** devolve o usuário só se a sessão existir, não tiver vencido e o usuário ainda estiver ativo. */
+  getPanelSession(token: string): Promise<AppUser | null>;
+  deletePanelSession(token: string): Promise<void>;
+
+  /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo. */
+  cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number }>;
+
+  // auditoria
+  audit(actorId: string | null, action: string, entity?: string, entityId?: string, meta?: Record<string, unknown>): Promise<void>;
 }

@@ -28,3 +28,14 @@ M0 pronto: bot com PIN e busca, painel com esqueleto das 13 telas. Dados em mem�
 
 O webhook só funciona com a API do Telegram alcançável. Registre com
 `setWebhook` apontando para `/api/telegram/webhook` e `secret_token` igual a `TELEGRAM_WEBHOOK_SECRET`.
+
+## Banco de dados
+
+```bash
+npm run migrate                                   # aplica db/migrations/*.sql (DATABASE_URL)
+npm run import:produtores -- fixtures/producers   # importa KMLs de produtor como um lote
+TEST_DATABASE_URL=postgresql://.../hob_test npm test   # inclui testes de banco e de RLS (apaga dados!)
+```
+
+Sem `DATABASE_URL` o app usa a camada de memória com produtores fictícios (`fixtures/`).
+Veja `../replica/backend.md` para o que falta configurar (Supabase, bot, Vercel).

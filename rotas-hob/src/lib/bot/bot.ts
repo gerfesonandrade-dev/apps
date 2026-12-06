@@ -16,6 +16,9 @@ export interface BotConfig {
   lockMinutes?: number;
   searchesPerMinute?: number;
   pageSize?: number;
+  /** endereço público do painel (https://...). Sem ele, /painel avisa que não está configurado. */
+  panelUrl?: string;
+  panelLinkMinutes?: number;
 }
 
 interface Opts {
@@ -286,6 +289,20 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     const pin = await data.getPinState(user.id);
     await data.savePinState(user.id, { ...pin, sessionExpiresAt: undefined });
     await reply(ctx, M.signedOut);
+  });
+
+  bot.command('painel', async (ctx) => {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) return;
+    if (!config.panelUrl) {
+      await reply(ctx, M.panelNotConfigured);
+      return;
+    }
+    const minutes = config.panelLinkMinutes ?? 5;
+    const token = await data.createLoginToken(g.user.id, minutes * 60_000);
+    await data.audit(g.user.id, 'painel.link', 'app_users', g.user.id);
+    const url = `${config.panelUrl.replace(/\/+$/, '')}/entrar?t=${token}`;
+    await reply(ctx, M.panelLink(url, minutes));
   });
 
   bot.command('atualizar', async (ctx) => {

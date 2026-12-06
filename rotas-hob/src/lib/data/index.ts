@@ -1,21 +1,26 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { getSql } from '../db';
 import { parseProducerKml } from '../kml/producer';
 import { MemoryData } from './memory';
+import { PostgresData } from './postgres';
 import type { DataLayer } from './types';
 
 /**
- * Camada de dados do M0: em memória, com produtores FICTÍCIOS de fixtures/.
- * O /replica-backend troca por Postgres mantendo este mesmo contrato (DataLayer).
- * Em produção ela só liga com HOB_ALLOW_FAKE_DATA=1, para ninguém publicar o bot
- * achando que está falando com a base real.
+ * Camada de dados. Com DATABASE_URL, é o Postgres. Sem ela, em desenvolvimento, é a de memória
+ * com produtores FICTÍCIOS de fixtures/. Em produção a de memória só liga com HOB_ALLOW_FAKE_DATA=1,
+ * para ninguém publicar o bot achando que está falando com a base real.
  */
 const g = globalThis as unknown as { __hobData?: DataLayer };
 
 export function getData(): DataLayer {
   if (g.__hobData) return g.__hobData;
+  if (process.env.DATABASE_URL) {
+    g.__hobData = new PostgresData(getSql());
+    return g.__hobData;
+  }
   if (process.env.NODE_ENV === 'production' && process.env.HOB_ALLOW_FAKE_DATA !== '1') {
-    throw new Error('Camada de dados real ainda não configurada (defina HOB_ALLOW_FAKE_DATA=1 só para teste).');
+    throw new Error('DATABASE_URL ausente. Para teste com dados de exemplo, defina HOB_ALLOW_FAKE_DATA=1.');
   }
   const data = new MemoryData({ dataAsOf: new Date().toISOString() });
   const dir = join(process.cwd(), 'fixtures', 'producers');

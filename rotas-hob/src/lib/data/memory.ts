@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type {
   AppUser, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
   Role, SearchResult, Stats, UserStatus,
@@ -27,6 +27,9 @@ export class MemoryData implements DataLayer {
   private updates = new Map<number, { receivedAt: number; done: boolean }>();
   private tokens = new Map<string, CallbackToken>();
   private searches: { userId: string; at: number }[] = [];
+  private loginTokens = new Map<string, { userId: string; expiresAt: number }>();
+  private sessions = new Map<string, { userId: string; expiresAt: number }>();
+  readonly auditLog: { actorId: string | null; action: string; entity?: string; entityId?: string; meta: Record<string, unknown> }[] = [];
   private seq = 0;
   private now: () => number;
   private dataAsOf?: string;
@@ -127,6 +130,7 @@ export class MemoryData implements DataLayer {
     u.status = status;
     if (role) u.role = role;
     if (status === 'revogado') {
+      for (const [k, v] of this.sessions) if (v.userId === id) this.sessions.delete(k);
       const pin = this.pins.get(id);
       if (pin) this.pins.set(id, { ...pin, sessionExpiresAt: undefined });
     }
@@ -178,5 +182,51 @@ export class MemoryData implements DataLayer {
   }
   async countRecentSearches(userId: string, sinceMs: number): Promise<number> {
     return this.searches.filter((s) => s.userId === userId && s.at >= sinceMs).length;
+  }
+
+  // ---- painel
+  async createLoginToken(userId: string, ttlMs: number): Promise<string> {
+    const token = randomBytes(18).toString('base64url');
+    for (const [k, v] of this.loginTokens) if (v.userId === userId) this.loginTokens.delete(k); // só um link vale por vez
+    this.loginTokens.set(token, { userId, expiresAt: this.now() + ttlMs });
+    return token;
+  }
+  async consumeLoginToken(token: string): Promise<AppUser | null> {
+    const t = this.loginTokens.get(token);
+    this.loginTokens.delete(token);
+    if (!t || t.expiresAt < this.now()) return null;
+    const u = this.users.get(t.userId);
+    return u && u.status === 'ativo' ? u : null;
+  }
+  async createPanelSession(userId: string, ttlMs: number): Promise<{ token: string; expiresAt: number }> {
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = this.now() + ttlMs;
+    this.sessions.set(createHash('sha256').update(token).digest('hex'), { userId, expiresAt });
+    return { token, expiresAt };
+  }
+  async getPanelSession(token: string): Promise<AppUser | null> {
+    const s = this.sessions.get(createHash('sha256').update(token).digest('hex'));
+    if (!s || s.expiresAt < this.now()) return null;
+    const u = this.users.get(s.userId);
+    return u && u.status === 'ativo' ? u : null;
+  }
+  async deletePanelSession(token: string): Promise<void> {
+    this.sessions.delete(createHash('sha256').update(token).digest('hex'));
+  }
+
+  async cleanup() {
+    const t = this.now();
+    let tokens = 0, sessions = 0;
+    for (const [k, v] of this.loginTokens) if (v.expiresAt < t) { this.loginTokens.delete(k); tokens++; }
+    for (const [k, v] of this.tokens) if (v.expiresAt < t) { this.tokens.delete(k); tokens++; }
+    for (const [k, v] of this.sessions) if (v.expiresAt < t) { this.sessions.delete(k); sessions++; }
+    const before = this.searches.length;
+    this.searches = this.searches.filter((s) => s.at >= t - 90 * 86_400_000);
+    return { updates: 0, tokens, sessions, searches: before - this.searches.length };
+  }
+
+  // ---- auditoria
+  async audit(actorId: string | null, action: string, entity?: string, entityId?: string, meta: Record<string, unknown> = {}): Promise<void> {
+    this.auditLog.push({ actorId, action, entity, entityId, meta });
   }
 }

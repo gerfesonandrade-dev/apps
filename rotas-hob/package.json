@@ -10,6 +10,8 @@
     "tokens": "node scripts/sync-tokens.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "migrate": "node scripts/migrate.mjs",
+    "import:produtores": "tsx scripts/import-producers.mts",
     "seed": "tsx scripts/build-seed.ts"
   },
   "dependencies": {
@@ -21,6 +23,7 @@
     "grammy": "^1.48.0",
     "lucide-react": "^1.88.0",
     "next": "^16.5.0",
+    "postgres": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -7,6 +7,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { Alert } from '@/components/ui/Alert';
 import { fmtDate, liters } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
+import { requirePanelUser } from '@/lib/panel';
 
 export const metadata: Metadata = { title: 'Produtor' };
 
@@ -21,6 +22,7 @@ function KV({ k, v }: { k: string; v?: React.ReactNode }) {
 }
 
 export default async function Produtor({ params }: { params: Promise<{ id: string }> }) {
+  await requirePanelUser();
   const { id } = await params;
   const p = await getData().getProducer(id);
   if (!p) notFound();

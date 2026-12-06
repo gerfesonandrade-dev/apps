@@ -13,7 +13,7 @@ export function getBot(): Bot {
   g.__hobBot = createBot({
     token,
     data: getData(),
-    config: { pepper, bootstrapCode: process.env.BOOTSTRAP_ADMIN_CODE || undefined },
+    config: { pepper, bootstrapCode: process.env.BOOTSTRAP_ADMIN_CODE || undefined, panelUrl: process.env.APP_URL || undefined },
   });
   return g.__hobBot;
 }

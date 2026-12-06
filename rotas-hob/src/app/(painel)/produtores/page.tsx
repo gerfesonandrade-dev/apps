@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/Button';
 import { SearchField } from '@/components/ui/SearchField';
 import { getData } from '@/lib/data';
+import { requirePanelUser } from '@/lib/panel';
 
 export const metadata: Metadata = { title: 'Produtores' };
 const PER_PAGE = 20;
@@ -14,6 +15,7 @@ const PER_PAGE = 20;
 type Row = { id: string; code: string; name: string };
 
 export default async function Produtores({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  await requirePanelUser();
   const { q = '', page = '1' } = await searchParams;
   const n = Math.max(1, Number.parseInt(page, 10) || 1);
   const data = getData();

@@ -67,3 +67,9 @@ Manual de Identidade ROTAS HOB aplicado: paleta nos tokens claro e escuro (contr
 Pendências da marca:
 - Os arquivos do manual são imagens (PNG derivadas de JPEG). Fiz versões com fundo transparente, mas para impressão (45 mm / 12 mm) e uso em tamanho grande precisamos dos vetores (SVG/AI) originais.
 - A assinatura da logo diz "BOT TLC". Nos textos do sistema o nome é SmartQuestion; confirmar se a arte ganha uma variante sem a assinatura.
+
+## Backend (2026-12-06)
+
+Camada Postgres, migrações, importador de produtores, login do painel pelo Telegram, limpeza diária e testes de RLS. Detalhes, decisões e o que depende de você em `replica/backend.md`. Verificação: 90 testes (com banco), typecheck, build, `npm audit` sem vulnerabilidades, fluxo completo do painel num servidor real com Postgres real (link de uso único, cookie, perfis, revogação, saída).
+
+Mais difícil do que parecia: o stub local do Supabase. Sem os privilégios padrão e o uso do schema `extensions`, os testes de RLS falhavam por motivos que não existem no Supabase de verdade. Isso fica anotado como risco: rodar a suíte no banco real do Supabase fecha a dúvida.

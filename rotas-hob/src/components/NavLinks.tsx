@@ -15,11 +15,11 @@ export const NAV: { href: string; label: string; icon: LucideIcon; admin?: boole
   { href: '/config', label: 'Configurações', icon: Settings, admin: true },
 ];
 
-export function NavLinks() {
+export function NavLinks({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   return (
     <ul className="flex flex-col gap-1">
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {NAV.filter((n) => isAdmin || !n.admin).map(({ href, label, icon: Icon }) => {
         const active = href === '/' ? path === '/' : path.startsWith(href);
         return (
           <li key={href}>

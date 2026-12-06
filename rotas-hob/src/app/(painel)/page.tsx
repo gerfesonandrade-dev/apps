@@ -3,10 +3,13 @@ import { Alert } from '@/components/ui/Alert';
 import { StatTile } from '@/components/ui/StatTile';
 import { fmtDate, ageInDays, STALE_DAYS } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
+import { requirePanelUser } from '@/lib/panel';
 
 export const metadata: Metadata = { title: 'Início' };
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  const { erro } = await searchParams;
+  await requirePanelUser();
   const s = await getData().stats();
   const age = ageInDays(s.dataAsOf, Date.now());
   const date = fmtDate(s.dataAsOf);
@@ -14,6 +17,9 @@ export default async function Inicio() {
   return (
     <>
       <h1 className="mb-4 font-display text-xl">Início</h1>
+      {erro === 'permissao' && (
+        <div className="mb-4"><Alert variant="warning" title="Sem permissão.">Essa tela é só para administradores.</Alert></div>
+      )}
       {date ? (
         <Alert variant={stale ? 'warning' : 'info'} title={stale ? `Dados com ${age} dias.` : `Dados de ${date}.`}>
           {stale ? 'Envie um novo export do SmartQuestion.' : 'Último envio aplicado.'}

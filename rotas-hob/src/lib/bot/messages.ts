@@ -1,7 +1,7 @@
 // Textos do bot (pt-BR). Fonte: replica/design/bot-messages.md. Escritos do zero.
 export const M = {
   welcome:
-    '<b>ROTAS HOB</b>\nBusque produtores e rotas de coleta.\n\nEnvie o código ou parte do nome do produtor.\nPara uma rota, envie "rota 55001" ou "rota 55106 R".\n/pin troca o PIN · /sair encerra a sessão',
+    '<b>ROTAS HOB</b>\nBusque produtores e rotas de coleta.\n\nEnvie o código ou parte do nome do produtor.\nPara uma rota, envie "rota 55001" ou "rota 55106 R".\n/painel abre o painel · /pin troca o PIN · /sair encerra a sessão',
   notAuthorized: '🔒 Seu acesso ainda não foi liberado. Pedi ao administrador; você recebe um aviso aqui.',
   revoked: '🔒 Seu acesso foi encerrado. Fale com o administrador.',
   createPin: 'Crie um PIN de 4 a 6 números. Eu apago a sua mensagem em seguida.',
@@ -29,5 +29,8 @@ export const M = {
   activateInvalid: 'Código inválido.',
   adminCreated: '✅ Você é o administrador.',
   accessGranted: '✅ Acesso liberado. Envie /start.',
+  panelNotConfigured: 'O painel ainda não está configurado. Fale com o administrador.',
+  panelLink: (url: string, minutes: number) =>
+    `🔗 <a href="${url}">Abrir o painel</a>\nO link vale ${minutes} minutos e só funciona uma vez. Não encaminhe a mensagem.`,
   noLocation: 'Esse produtor não tem localização válida no arquivo.',
 };

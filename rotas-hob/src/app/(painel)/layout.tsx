@@ -1,9 +1,9 @@
 import { AppShell } from '@/components/AppShell';
-import { assertPanelEnabled } from '@/lib/panel';
+import { previewMode, requirePanelUser } from '@/lib/panel';
 
 export const dynamic = 'force-dynamic';
 
-export default function PainelLayout({ children }: { children: React.ReactNode }) {
-  assertPanelEnabled();
-  return <AppShell>{children}</AppShell>;
+export default async function PainelLayout({ children }: { children: React.ReactNode }) {
+  const user = await requirePanelUser();
+  return <AppShell user={user} preview={previewMode()}>{children}</AppShell>;
 }

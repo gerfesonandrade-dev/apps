@@ -311,3 +311,49 @@ describe('administração de usuários', () => {
     expect(h.last()).toBe('Seu ID no Telegram: <code>42</code>');
   });
 });
+
+describe('/painel: link de acesso ao painel', () => {
+  it('gera um link de uso único para quem está com a sessão do PIN ativa', async () => {
+    const h = makeHarness({ config: { panelUrl: 'https://rotas.exemplo.test/' } });
+    await h.makeAdmin(1, '4321');
+    h.clear();
+    await h.say(1, '/painel');
+    const msg = h.last();
+    const token = /\/entrar\?t=([A-Za-z0-9_-]{24})"/.exec(msg)?.[1];
+    expect(token).toBeTruthy();
+    expect(msg).toContain('https://rotas.exemplo.test/entrar?t='); // sem barra dupla
+    expect(msg).toContain('5 minutos');
+    const u = await h.data.consumeLoginToken(token!);
+    expect(u?.telegramId).toBe(1);
+    expect(await h.data.consumeLoginToken(token!)).toBeNull(); // uso único
+    expect(h.data.auditLog.some((a) => a.action === 'painel.link')).toBe(true);
+  });
+
+  it('exige o PIN: com a sessão vencida não entrega link', async () => {
+    const h = makeHarness({ config: { panelUrl: 'https://rotas.exemplo.test' } });
+    await h.makeAdmin(1, '4321');
+    h.advance(31 * 60_000);
+    h.clear();
+    await h.say(1, '/painel');
+    expect(h.texts().join('\n')).not.toContain('/entrar?t=');
+  });
+
+  it('quem não foi liberado ou foi revogado não recebe link', async () => {
+    const h = makeHarness({ config: { panelUrl: 'https://rotas.exemplo.test' } });
+    await h.makeAdmin(1, '4321');
+    await h.makeUser(1, 2, '1234');
+    await h.say(3, '/painel'); // nunca autorizado
+    expect(h.last()).toContain('ainda não foi liberado');
+    await h.say(1, '/revogar 2');
+    await h.say(2, '/painel');
+    expect(h.last()).toContain('Seu acesso foi encerrado');
+    expect(h.texts().join('\n')).not.toContain('/entrar?t=');
+  });
+
+  it('sem endereço do painel configurado, avisa em vez de montar link quebrado', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    await h.say(1, '/painel');
+    expect(h.last()).toBe('O painel ainda não está configurado. Fale com o administrador.');
+  });
+});
