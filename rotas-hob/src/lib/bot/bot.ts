@@ -1,0 +1,491 @@
+import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import type { AppUser, DataLayer, PinState, Producer } from '../data/types';
+import {
+  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, validLocations,
+} from './format';
+import { M } from './messages';
+import { hashPin, PIN_RE, verifyPin } from './pin';
+
+export interface BotConfig {
+  pepper: string;
+  bootstrapCode?: string;
+  now?: () => number;
+  sessionMinutes?: number;
+  maxFailures?: number;
+  lockMinutes?: number;
+  searchesPerMinute?: number;
+  pageSize?: number;
+}
+
+interface Opts {
+  token: string;
+  data: DataLayer;
+  config: BotConfig;
+  /** em testes: evita a chamada getMe. */
+  botInfo?: ConstructorParameters<typeof Bot>[1] extends infer O ? (O extends { botInfo?: infer B } ? B : never) : never;
+}
+
+const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export function createBot({ token, data, config, botInfo }: Opts): Bot {
+  const now = config.now ?? Date.now;
+  const sessionMs = (config.sessionMinutes ?? 30) * 60_000;
+  const maxFailures = config.maxFailures ?? 5;
+  const lockMs = (config.lockMinutes ?? 15) * 60_000;
+  const perMinute = config.searchesPerMinute ?? 30;
+  const pageSize = config.pageSize ?? 8;
+
+  const bot = new Bot(token, botInfo ? { botInfo } : undefined);
+
+  // ---- idempotência: o Telegram reentrega; update já tratado é ignorado
+  bot.use(async (ctx, next) => {
+    const id = ctx.update.update_id;
+    if (!(await data.claimUpdate(id))) return;
+    await next();
+    await data.finishUpdate(id);
+  });
+
+  // ---- só conversa privada
+  bot.use(async (ctx, next) => {
+    if (ctx.chat && ctx.chat.type !== 'private') {
+      await ctx.reply(M.group);
+      return;
+    }
+    await next();
+  });
+
+  const reply = (ctx: Context, text: string, kb?: InlineKeyboard) =>
+    ctx.reply(text, { ...HTML, ...(kb ? { reply_markup: kb } : {}) });
+
+  /** Apaga a mensagem do usuário (PIN, código). Se falhar, avisa para ele apagar. */
+  async function eraseUserMessage(ctx: Context): Promise<void> {
+    const chatId = ctx.chat?.id;
+    const messageId = ctx.message?.message_id;
+    if (chatId === undefined || messageId === undefined) return;
+    try {
+      await ctx.api.deleteMessage(chatId, messageId);
+    } catch {
+      await reply(ctx, M.couldNotDelete);
+    }
+  }
+
+  async function notifyAdmins(text: string): Promise<void> {
+    for (const u of await data.listUsers()) {
+      if (u.role === 'admin' && u.status === 'ativo') {
+        try {
+          await bot.api.sendMessage(u.telegramId, text, HTML);
+        } catch {
+          /* admin que bloqueou o bot não derruba o fluxo */
+        }
+      }
+    }
+  }
+
+  // ---- usuário e sessão
+  async function currentUser(ctx: Context): Promise<AppUser | null> {
+    const from = ctx.from;
+    return from ? data.getUserByTelegramId(from.id) : null;
+  }
+
+  type Gate =
+    | { ok: true; user: AppUser; pin: PinState }
+    | { ok: false };
+
+  /**
+   * Porta de entrada de toda consulta e de todo botão: exige usuário ativo e sessão de PIN
+   * válida. Quando a sessão não vale, o próprio texto digitado é tratado como PIN.
+   */
+  async function gate(ctx: Context, opts: { treatTextAsPin: boolean }): Promise<Gate> {
+    const user = await currentUser(ctx);
+    if (!user || user.status === 'pendente') {
+      await reply(ctx, M.notAuthorized);
+      return { ok: false };
+    }
+    if (user.status === 'revogado') {
+      await reply(ctx, M.revoked);
+      return { ok: false };
+    }
+    let pin = await data.getPinState(user.id);
+    const t = now();
+
+    if (pin.lockedUntil && pin.lockedUntil > t) {
+      await reply(ctx, M.locked(fmtTime(pin.lockedUntil)));
+      return { ok: false };
+    }
+    if (pin.lockedUntil && pin.lockedUntil <= t) {
+      pin = { ...pin, lockedUntil: undefined, failedAttempts: 0 };
+      await data.savePinState(user.id, pin);
+    }
+
+    // ainda sem PIN: criar
+    if (!pin.pinHash) {
+      if (opts.treatTextAsPin) await handleCreatePin(ctx, user, pin);
+      else await reply(ctx, M.createPin);
+      return { ok: false };
+    }
+
+    if (pin.sessionExpiresAt && pin.sessionExpiresAt > t) {
+      // renovação por uso
+      pin = { ...pin, sessionExpiresAt: t + sessionMs };
+      await data.savePinState(user.id, pin);
+      return { ok: true, user, pin };
+    }
+
+    // sessão ausente ou vencida
+    const text = ctx.message?.text?.trim();
+    if (opts.treatTextAsPin && text && PIN_RE.test(text)) {
+      await handleEnterPin(ctx, user, pin, text);
+      return { ok: false };
+    }
+    if (opts.treatTextAsPin && text) {
+      const q = text.slice(0, 80);
+      await data.savePinState(user.id, { ...pin, resumeQuery: q });
+      await reply(ctx, M.sessionExpired(esc(q)));
+    } else {
+      await reply(ctx, M.askPin);
+    }
+    return { ok: false };
+  }
+
+  async function handleCreatePin(ctx: Context, user: AppUser, pin: PinState): Promise<void> {
+    const text = ctx.message?.text?.trim() ?? '';
+    if (!PIN_RE.test(text)) {
+      await reply(ctx, M.pinFormat);
+      return;
+    }
+    await eraseUserMessage(ctx);
+    if (!pin.pendingHash) {
+      await data.savePinState(user.id, { ...pin, pendingHash: await hashPin(text, config.pepper) });
+      await reply(ctx, M.confirmPin);
+      return;
+    }
+    if (await verifyPin(pin.pendingHash, text, config.pepper)) {
+      await data.savePinState(user.id, {
+        failedAttempts: 0,
+        pinHash: pin.pendingHash,
+        sessionExpiresAt: now() + sessionMs,
+      });
+      await reply(ctx, M.pinCreated);
+    } else {
+      await data.savePinState(user.id, { ...pin, pendingHash: undefined });
+      await reply(ctx, M.pinMismatch);
+    }
+  }
+
+  async function handleEnterPin(ctx: Context, user: AppUser, pin: PinState, text: string): Promise<void> {
+    await eraseUserMessage(ctx);
+    if (pin.pinHash && (await verifyPin(pin.pinHash, text, config.pepper))) {
+      const resume = pin.resumeQuery;
+      await data.savePinState(user.id, {
+        ...pin,
+        failedAttempts: 0,
+        lockedUntil: undefined,
+        resumeQuery: undefined,
+        sessionExpiresAt: now() + sessionMs,
+      });
+      await reply(ctx, M.pinOk);
+      if (resume) await runSearch(ctx, user, resume, 0);
+      return;
+    }
+    const failed = pin.failedAttempts + 1;
+    if (failed >= maxFailures) {
+      const until = now() + lockMs;
+      await data.savePinState(user.id, { ...pin, failedAttempts: 0, lockedUntil: until });
+      await reply(ctx, M.locked(fmtTime(until)));
+    } else {
+      await data.savePinState(user.id, { ...pin, failedAttempts: failed });
+      await reply(ctx, M.pinWrong(maxFailures - failed));
+    }
+  }
+
+  // ---- comandos
+  bot.command('meuid', async (ctx) => {
+    await reply(ctx, `Seu ID no Telegram: <code>${ctx.from?.id}</code>`);
+  });
+
+  bot.command('ajuda', async (ctx) => {
+    await reply(ctx, M.welcome);
+  });
+
+  bot.command('start', async (ctx) => {
+    const from = ctx.from;
+    if (!from) return;
+    let user = await data.getUserByTelegramId(from.id);
+    if (!user) {
+      user = await data.createUser({
+        telegramId: from.id,
+        handle: from.username,
+        displayName: [from.first_name, from.last_name].filter(Boolean).join(' ') || `ID ${from.id}`,
+        role: 'consulta',
+        status: 'pendente',
+      });
+      await notifyAdmins(
+        `Novo pedido de acesso: <b>${esc(user.displayName)}</b>` +
+          (from.username ? ` (@${esc(from.username)})` : '') +
+          `\nID <code>${from.id}</code>. Para liberar: /autorizar ${from.id}`,
+      );
+    }
+    if (user.status !== 'ativo') {
+      await reply(ctx, user.status === 'revogado' ? M.revoked : M.notAuthorized);
+      return;
+    }
+    const pin = await data.getPinState(user.id);
+    if (!pin.pinHash) {
+      await reply(ctx, M.createPin);
+      return;
+    }
+    await reply(ctx, M.welcome);
+  });
+
+  // Primeiro administrador: código de uso único guardado no servidor.
+  bot.command('ativar', async (ctx) => {
+    const from = ctx.from;
+    if (!from) return;
+    const code = ctx.match.trim();
+    await eraseUserMessage(ctx); // o código é segredo; não fica no histórico do chat
+    const expected = config.bootstrapCode;
+    if (!expected || (await data.hasAdmin()) || !safeEqual(code, expected)) {
+      await reply(ctx, M.activateInvalid);
+      return;
+    }
+    let user = await data.getUserByTelegramId(from.id);
+    if (!user) {
+      user = await data.createUser({
+        telegramId: from.id,
+        handle: from.username,
+        displayName: [from.first_name, from.last_name].filter(Boolean).join(' ') || `ID ${from.id}`,
+        role: 'admin',
+        status: 'ativo',
+      });
+    } else {
+      await data.setUserStatus(user.id, 'ativo', 'admin');
+    }
+    await reply(ctx, M.adminCreated);
+    const pin = await data.getPinState(user.id);
+    if (!pin.pinHash) await reply(ctx, M.createPin);
+  });
+
+  bot.command('pin', async (ctx) => {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) return;
+    // Quem tem sessão válida pode definir outro PIN: zera o atual e abre a criação.
+    await data.savePinState(g.user.id, { failedAttempts: 0, sessionExpiresAt: undefined });
+    await reply(ctx, M.createPin);
+  });
+
+  bot.command('sair', async (ctx) => {
+    const user = await currentUser(ctx);
+    if (!user) return;
+    const pin = await data.getPinState(user.id);
+    await data.savePinState(user.id, { ...pin, sessionExpiresAt: undefined });
+    await reply(ctx, M.signedOut);
+  });
+
+  bot.command('atualizar', async (ctx) => {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) return;
+    const s = await data.stats();
+    const d = fmtDate(s.dataAsOf);
+    await reply(ctx, d ? `Dados de ${d}. A base é atualizada quando o administrador aplica um envio.` : 'Ainda não há dados aplicados.');
+  });
+
+  async function adminGate(ctx: Context): Promise<AppUser | null> {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) return null;
+    if (g.user.role !== 'admin') {
+      await reply(ctx, M.notAdmin);
+      return null;
+    }
+    return g.user;
+  }
+
+  bot.command('usuarios', async (ctx) => {
+    if (!(await adminGate(ctx))) return;
+    const users = await data.listUsers();
+    const lines = users.map(
+      (u) => `<code>${u.telegramId}</code> ${esc(u.displayName)} · ${u.role} · ${u.status}`,
+    );
+    await reply(ctx, lines.length ? lines.join('\n') : 'Nenhum usuário ainda.');
+  });
+
+  bot.command('autorizar', async (ctx) => {
+    if (!(await adminGate(ctx))) return;
+    const id = Number(ctx.match.trim());
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      await reply(ctx, 'Use: /autorizar ID (o ID aparece em /meuid).');
+      return;
+    }
+    let u = await data.getUserByTelegramId(id);
+    if (!u) {
+      u = await data.createUser({ telegramId: id, displayName: `ID ${id}`, role: 'consulta', status: 'ativo' });
+    } else {
+      await data.setUserStatus(u.id, 'ativo');
+    }
+    try {
+      await bot.api.sendMessage(id, M.accessGranted, HTML);
+    } catch {
+      /* a pessoa ainda não abriu o bot: ela recebe o acesso quando enviar /start */
+    }
+    await reply(ctx, `✅ Acesso liberado para <code>${id}</code>.`);
+  });
+
+  bot.command('revogar', async (ctx) => {
+    const admin = await adminGate(ctx);
+    if (!admin) return;
+    const id = Number(ctx.match.trim());
+    const u = Number.isSafeInteger(id) ? await data.getUserByTelegramId(id) : null;
+    if (!u) {
+      await reply(ctx, 'Não achei esse ID. Use /usuarios para ver a lista.');
+      return;
+    }
+    if (u.id === admin.id) {
+      await reply(ctx, 'Você não pode revogar o próprio acesso.');
+      return;
+    }
+    await data.setUserStatus(u.id, 'revogado');
+    await reply(ctx, `✅ Acesso de <code>${id}</code> revogado.`);
+  });
+
+  // ---- busca
+  const searchKeyboard = async (user: AppUser, q: string, offset: number, total: number, items: { id: string; code: string; name: string }[]) => {
+    const kb = new InlineKeyboard();
+    for (const it of items) {
+      const token = await data.createCallbackToken({
+        userId: user.id, action: 'ficha', payload: { id: it.id }, expiresAt: now() + 3_600_000,
+      });
+      kb.text(buttonLabel(it.code, it.name), `t:${token}`).row();
+    }
+    if (total > pageSize) {
+      const prev = offset > 0
+        ? await data.createCallbackToken({ userId: user.id, action: 'page', payload: { q, offset: Math.max(0, offset - pageSize) }, expiresAt: now() + 3_600_000 })
+        : undefined;
+      const next = offset + pageSize < total
+        ? await data.createCallbackToken({ userId: user.id, action: 'page', payload: { q, offset: offset + pageSize }, expiresAt: now() + 3_600_000 })
+        : undefined;
+      const page = Math.floor(offset / pageSize) + 1;
+      const pages = Math.ceil(total / pageSize);
+      if (prev) kb.text('‹ Anterior', `t:${prev}`);
+      kb.text(`${page}/${pages}`, 'noop');
+      if (next) kb.text('Próxima ›', `t:${next}`);
+    }
+    return kb;
+  };
+
+  async function sendFicha(ctx: Context, user: AppUser, producer: Producer): Promise<void> {
+    const stats = await data.stats();
+    const routes = stats.routes > 0 ? await data.getProducerRoutes(producer.id) : undefined;
+    const valid = validLocations(producer).slice(0, 3);
+    const kb = new InlineKeyboard();
+    const mk = (action: string, payload: Record<string, unknown>) =>
+      data.createCallbackToken({ userId: user.id, action, payload, expiresAt: now() + 3_600_000 });
+    if (valid.length === 1 && valid[0]) {
+      kb.text('Mapa', `t:${await mk('mapa', { id: producer.id, i: 0 })}`);
+      kb.url('Como chegar', directionsUrl(valid[0])).row();
+    } else {
+      for (const [i, loc] of valid.entries()) {
+        kb.text(`Mapa ${i + 1}`, `t:${await mk('mapa', { id: producer.id, i })}`);
+        kb.url(`Como chegar ${i + 1}`, directionsUrl(loc)).row();
+      }
+    }
+    if (valid.length > 0) kb.text('Baixar KML', `t:${await mk('kml', { id: producer.id })}`);
+    await reply(ctx, ficha(producer, now(), routes), kb);
+  }
+
+  async function runSearch(ctx: Context, user: AppUser, q: string, offset: number): Promise<void> {
+    const recent = await data.countRecentSearches(user.id, now() - 60_000);
+    if (recent >= perMinute) {
+      await reply(ctx, M.tooMany);
+      return;
+    }
+    const trimmed = q.trim();
+    if (trimmed.replace(/\s/g, '').length < 2) {
+      await reply(ctx, M.tooShort);
+      return;
+    }
+    const res = await data.searchProducers(trimmed, { limit: pageSize, offset });
+    await data.logSearch(user.id, trimmed, res.total);
+    if (res.total === 0) {
+      await reply(ctx, M.none(esc(trimmed)));
+      return;
+    }
+    if (res.total > 40) {
+      await reply(ctx, M.tooManyResults);
+      return;
+    }
+    if (res.total === 1 && res.items[0]) {
+      const p = await data.getProducer(res.items[0].id);
+      if (p) await sendFicha(ctx, user, p);
+      return;
+    }
+    const kb = await searchKeyboard(user, trimmed, offset, res.total, res.items);
+    await reply(ctx, M.found(res.total, esc(trimmed)), kb);
+  }
+
+  bot.on('message:text', async (ctx) => {
+    const text = ctx.message.text.trim();
+    if (text.startsWith('/')) return; // comando que não existe: ignora
+    const g = await gate(ctx, { treatTextAsPin: true });
+    if (!g.ok) return;
+    if (/^rota\b/i.test(text)) {
+      await reply(ctx, M.routesSoon);
+      return;
+    }
+    await runSearch(ctx, g.user, text, 0);
+  });
+
+  // ---- botões
+  bot.on('callback_query:data', async (ctx) => {
+    const raw = ctx.callbackQuery.data;
+    if (raw === 'noop') {
+      await ctx.answerCallbackQuery();
+      return;
+    }
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) {
+      await ctx.answerCallbackQuery();
+      return;
+    }
+    const token = raw.startsWith('t:') ? raw.slice(2) : '';
+    const t = token ? await data.getCallbackToken(token, g.user.id) : null;
+    if (!t) {
+      await ctx.answerCallbackQuery({ text: M.foreignButton, show_alert: false });
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    const p = t.payload;
+    if (t.action === 'ficha') {
+      const prod = await data.getProducer(String(p.id));
+      if (prod) await sendFicha(ctx, g.user, prod);
+    } else if (t.action === 'page') {
+      await runSearch(ctx, g.user, String(p.q), Number(p.offset) || 0);
+    } else if (t.action === 'mapa') {
+      const prod = await data.getProducer(String(p.id));
+      const loc = prod ? validLocations(prod)[Number(p.i) || 0] : undefined;
+      if (!loc) await reply(ctx, M.noLocation);
+      else await ctx.replyWithLocation(loc.lat, loc.lon);
+    } else if (t.action === 'kml') {
+      const prod = await data.getProducer(String(p.id));
+      if (!prod || validLocations(prod).length === 0) await reply(ctx, M.noLocation);
+      else await ctx.replyWithDocument(new InputFile(Buffer.from(producerKml(prod), 'utf8'), `${prod.code}.kml`));
+    }
+  });
+
+  bot.catch(async (err) => {
+    const id = randomBytes(2).toString('hex').toUpperCase();
+    console.error(`[bot ${id}]`, err.error instanceof Error ? err.error.message : 'erro');
+    try {
+      await err.ctx.reply(M.error(id));
+    } catch {
+      /* sem resposta possível */
+    }
+  });
+
+  return bot;
+}

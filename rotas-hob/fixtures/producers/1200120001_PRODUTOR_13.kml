@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>1200120001 - produtor 13</name>
+    <Placemark><name>1200120001 - JOSE DA SILVA EXEMPLO</name>
+      <description>FAZENDA EXEMPLO 13 ZONA RURAL 49000-000&lt;br&gt;Código da Região: 900.0&lt;br&gt;Código Fornecedor: 120012.0&lt;br&gt;Volume médio SAP: 0.0&lt;br&gt;CPF: 10000000013&lt;br&gt;Nome do fornecedor SAP: JOSE DA SILVA EXEMPLO&lt;br&gt;Código da sub-região: 9001&lt;br&gt;Descrição da Região: REGIAO EXEMPLO&lt;br&gt;Capacidade do tanque: 1000.0&lt;br&gt;Usuário sup. de qualidade: SUPQ&lt;br&gt;Código sup. qualidade: 0900&lt;br&gt;Descrição sup. de qualidade: SUPERVISORA QUALIDADE EXEMPLO&lt;br&gt;Data do último atendimento: 14/10/2026 10:27:44&lt;br&gt;Volume médio: 291.0&lt;br&gt;Último atendimento: Coleta
+Volume coletado: 215 lts
+Sobra no tanque:  lts
+Data: 14/10/2026 10:25:09&lt;br&gt;Análise 1: &lt;br&gt;Volume planejado: 301.0&lt;br&gt;Código Sup. De Campo: 0901&lt;br&gt;Descrição sup. de campo: SUPERVISOR CAMPO EXEMPLO&lt;br&gt;Usuário sup. de campo: SUPC&lt;br&gt;Descrição da sub-região: SUB EXEMPLO&lt;br&gt;Amostra coletada no período?: false&lt;br&gt;Vila Modelo&lt;br&gt;COOP. GRANEL INDIV.</description>
+      <Point><coordinates>-37.6160299,-10.1513303,0 </coordinates></Point>
+    </Placemark>
+  </Document>
+</kml>

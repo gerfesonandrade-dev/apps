@@ -1,0 +1,313 @@
+import { describe, expect, it } from 'vitest';
+import { makeHarness, BOOT, expectIncludes } from './bot-harness';
+import { MemoryData } from '@/lib/data/memory';
+import { seededData } from './helpers';
+
+const NBSP = ' ';
+
+describe('acesso e primeiro administrador', () => {
+  it('quem não foi autorizado não consulta nada e o admin é avisado', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1);
+    h.clear();
+    await h.say(2, '/start');
+    expect(h.texts()).toContain('🔒 Seu acesso ainda não foi liberado. Pedi ao administrador; você recebe um aviso aqui.');
+    expect(h.calls.some((c) => c.method === 'sendMessage' && c.payload.chat_id === 1 && String(c.payload.text).includes('/autorizar 2'))).toBe(true);
+    h.clear();
+    await h.say(2, 'maria');
+    expect(h.last()).toContain('ainda não foi liberado');
+    expect(h.last()).not.toContain('MARIA');
+  });
+
+  it('/ativar com código certo cria o admin e apaga o código do chat; só funciona uma vez', async () => {
+    const h = makeHarness();
+    await h.say(1, '/ativar errado');
+    expect(h.last()).toBe('Código inválido.');
+    await h.say(1, `/ativar ${BOOT}`);
+    expect(h.texts()).toContain('✅ Você é o administrador.');
+    expect(h.calls.filter((c) => c.method === 'deleteMessage').length).toBe(2);
+    h.clear();
+    await h.say(9, `/ativar ${BOOT}`); // já existe admin: o mesmo código não vale mais
+    expect(h.last()).toBe('Código inválido.');
+  });
+
+  it('sem BOOTSTRAP_ADMIN_CODE configurado, /ativar nunca funciona', async () => {
+    const h = makeHarness({ config: { bootstrapCode: undefined } });
+    await h.say(1, '/ativar qualquer');
+    expect(h.last()).toBe('Código inválido.');
+    expect(await h.data.hasAdmin()).toBe(false);
+  });
+});
+
+describe('PIN', () => {
+  it('cria o PIN em duas etapas, apaga as mensagens e guarda só o hash', async () => {
+    const h = makeHarness();
+    await h.say(1, `/ativar ${BOOT}`);
+    h.clear();
+    await h.say(1, '4321');
+    expect(h.last()).toBe('Digite o PIN de novo para confirmar.');
+    await h.say(1, '4321');
+    expect(h.last()).toBe('✅ PIN criado. Pode buscar um produtor ou uma rota.');
+    expect(h.calls.filter((c) => c.method === 'deleteMessage').length).toBe(2);
+    const user = (await h.data.getUserByTelegramId(1))!;
+    const pin = await h.data.getPinState(user.id);
+    expect(pin.pinHash).toMatch(/^\$argon2id\$/);
+    expect(JSON.stringify(pin)).not.toContain('4321');
+  });
+
+  it('formato inválido e PINs diferentes são recusados', async () => {
+    const h = makeHarness();
+    await h.say(1, `/ativar ${BOOT}`);
+    await h.say(1, '12');
+    expect(h.last()).toBe('O PIN precisa ter de 4 a 6 números.');
+    await h.say(1, '1234');
+    await h.say(1, '9999');
+    expect(h.last()).toBe('Os PINs não conferem. Crie um PIN de 4 a 6 números.');
+  });
+
+  it('se não conseguir apagar a mensagem do PIN, avisa a pessoa e o login segue', async () => {
+    const h = makeHarness({ failDelete: true });
+    await h.say(1, `/ativar ${BOOT}`);
+    h.clear();
+    await h.say(1, '4321');
+    expect(h.texts()).toContain('⚠️ Não consegui apagar a sua mensagem com o PIN. Apague você mesmo, por segurança.');
+    expect(h.texts()).toContain('Digite o PIN de novo para confirmar.');
+  });
+
+  it('sessão vence em 30 min; a busca digitada é retomada depois do PIN', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    h.advance(31 * 60_000);
+    h.clear();
+    await h.say(1, 'maria das dores');
+    expect(h.last()).toBe('🔒 Sua sessão expirou. Digite o PIN para continuar a busca por "maria das dores".');
+    h.clear();
+    await h.say(1, '4321');
+    expect(h.texts()[0]).toBe('✅ Sessão iniciada.');
+    expect(h.last()).toContain('<b>MARIA DAS DORES EXEMPLO</b>');
+  });
+
+  it('cada uso renova a sessão por mais 30 min', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    for (let i = 0; i < 3; i++) {
+      h.advance(20 * 60_000);
+      h.clear();
+      await h.say(1, '1200000001');
+      expect(h.last()).toContain('MARIA DAS DORES');
+    }
+  });
+
+  it('5 PINs errados bloqueiam por 15 min; depois libera', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    h.advance(31 * 60_000);
+    await h.say(1, 'qualquer coisa'); // sessão vencida, passa a pedir PIN
+    await h.say(1, '1111');
+    expect(h.last()).toBe('PIN incorreto. Restam 4 tentativas.');
+    await h.say(1, '1111');
+    await h.say(1, '1111');
+    await h.say(1, '1111');
+    expect(h.last()).toBe('PIN incorreto. Resta 1 tentativa.');
+    await h.say(1, '1111');
+    expect(h.last()).toMatch(/^🔒 Acesso bloqueado até \d{2}:\d{2}\./);
+    h.clear();
+    await h.say(1, '4321'); // PIN certo, mas bloqueado
+    expect(h.last()).toMatch(/Acesso bloqueado/);
+    h.advance(16 * 60_000);
+    await h.say(1, '4321');
+    expect(h.texts()).toContain('✅ Sessão iniciada.');
+  });
+
+  it('/sair encerra a sessão; /pin define outro PIN', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    await h.say(1, '/sair');
+    expect(h.last()).toBe('✅ Sessão encerrada.');
+    await h.say(1, 'maria');
+    expect(h.last()).toContain('Sua sessão expirou');
+    await h.say(1, '4321');
+    await h.say(1, '/pin');
+    expect(h.last()).toBe('Crie um PIN de 4 a 6 números. Eu apago a sua mensagem em seguida.');
+    await h.say(1, '5555');
+    await h.say(1, '5555');
+    await h.say(1, '/sair');
+    await h.say(1, 'maria');
+    await h.say(1, '4321');
+    expect(h.last()).toBe('PIN incorreto. Restam 4 tentativas.');
+  });
+});
+
+describe('busca e ficha', () => {
+  async function ready() {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    h.clear();
+    return h;
+  }
+
+  it('acha por código completo, código curto e nome sem acento, em qualquer ordem', async () => {
+    const h = await ready();
+    for (const q of ['1200000001', '120000', 'maria das dores exemplo', 'EXEMPLO DORES MARIA']) {
+      h.clear();
+      await h.say(1, q);
+      expect(h.last(), q).toContain('<b>MARIA DAS DORES EXEMPLO</b>');
+    }
+  });
+
+  it('ficha: código copiável, número e unidade sem quebra, data dos dados', async () => {
+    const h = await ready();
+    await h.say(1, '1200000001');
+    const t = h.last();
+    expectIncludes(t, 'Código <code>1200000001</code> · Fornecedor <code>120000</code>',
+      `Tanque ${'1.000'}${NBSP}L`, `Média 207${NBSP}L/dia`, `Plano 217${NBSP}L`,
+      `Último atendimento: 02/10/2026, coleta de 155${NBSP}L`, 'Supervisor de campo: SUPERVISOR CAMPO EXEMPLO',
+      'Dados de 05/12/2026');
+    expect(t).not.toContain('10000000001'); // CPF nunca aparece
+  });
+
+  it('ficha com 2 coordenadas válidas lista as duas, sem escolher', async () => {
+    const h = await ready();
+    await h.say(1, '1200000001');
+    expect(h.last()).toContain('2 localizações no arquivo');
+    const labels = h.buttons().map((b) => b.text);
+    expect(labels).toEqual(expect.arrayContaining(['Mapa 1', 'Mapa 2', 'Como chegar 1', 'Como chegar 2', 'Baixar KML']));
+  });
+
+  it('produtor com coordenada válida única: Mapa, Como chegar (link) e KML', async () => {
+    const h = await ready();
+    await h.say(1, '1200010001');
+    const b = h.buttons();
+    expect(b.map((x) => x.text)).toEqual(['Mapa', 'Como chegar', 'Baixar KML']);
+    expect(b[1]!.url).toMatch(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-?\d+\.\d+,-?\d+\.\d+$/);
+    h.clear();
+    await h.press(1, b[0]!.callback_data!);
+    expect(h.calls.at(-1)!.method).toBe('sendLocation');
+    await h.press(1, b[2]!.callback_data!);
+    const doc = h.calls.at(-1)!;
+    expect(doc.method).toBe('sendDocument');
+  });
+
+  it('latitude inválida: mostra o aviso e não oferece mapa nem KML', async () => {
+    const h = await ready();
+    await h.say(1, 'coordenada invalida');
+    expect(h.last()).toContain('⚠️ Localização inválida no arquivo. O mapa não está disponível.');
+    expect(h.buttons()).toEqual([]);
+  });
+
+  it('dado velho (mais de 7 dias) vira aviso', async () => {
+    const data = seededData({ dataAsOf: '2026-11-25T12:00:00.000Z' });
+    const h = makeHarness({ data });
+    await h.makeAdmin(1, '4321');
+    h.clear();
+    await h.say(1, '1200010001');
+    expect(h.last()).toMatch(/⚠️ Dados de 25\/11\/2026 \(\d+ dias\)\. Confirme com a equipe\./);
+  });
+
+  it('sem resultado, texto curto e resultados demais', async () => {
+    const h = await ready();
+    await h.say(1, 'zzzzzz');
+    expect(h.last()).toBe('Nada encontrado para "zzzzzz". Tente o código ou parte do nome.');
+    await h.say(1, 'a');
+    expect(h.last()).toBe('Digite pelo menos 2 letras ou o código.');
+  });
+
+  it('lista com botões, paginação e botão de outra pessoa não funciona', async () => {
+    const h = await ready();
+    await h.makeUser(1, 2, '1234');
+    h.clear();
+    await h.say(1, 'exemplo');
+    expect(h.last()).toMatch(/^Achei \d+ produtores para "exemplo":$/);
+    const items = h.buttons();
+    expect(items.length).toBeGreaterThan(8);
+    expect(items.some((b) => b.text === 'Próxima ›')).toBe(true);
+    for (const b of items) if (b.callback_data !== 'noop') expect(b.text.length).toBeLessThanOrEqual(32);
+    const first = items[0]!;
+    // o usuário 2 tenta usar o botão do usuário 1
+    h.clear();
+    await h.press(2, first.callback_data!);
+    expect(h.calls.find((c) => c.method === 'answerCallbackQuery')!.payload.text).toBe('Esse botão é de outra conversa. Faça a busca de novo.');
+    // o dono usa
+    h.clear();
+    await h.press(1, first.callback_data!);
+    expect(h.last()).toContain('Código <code>');
+    // próxima página
+    h.clear();
+    await h.say(1, 'exemplo');
+    const next = h.buttons().find((b) => b.text === 'Próxima ›')!;
+    h.clear();
+    await h.press(1, next.callback_data!);
+    expect(h.buttons().some((b) => b.text === '‹ Anterior')).toBe(true);
+  });
+
+  it('escapa HTML vindo do banco', async () => {
+    const data = new MemoryData();
+    data.loadProducers([{ code: '1100000001', name: 'A <b>&</b> B', attrs: {}, location: { lat: -10, lon: -37, valid: true } }]);
+    const h = makeHarness({ data });
+    await h.makeAdmin(1, '4321');
+    h.clear();
+    await h.say(1, '1100000001');
+    expect(h.last()).toContain('<b>A &lt;b&gt;&amp;&lt;/b&gt; B</b>');
+  });
+
+  it('limite de buscas por minuto', async () => {
+    const h = makeHarness({ config: { searchesPerMinute: 3 } });
+    await h.makeAdmin(1, '4321');
+    for (let i = 0; i < 3; i++) await h.say(1, '1200000001');
+    h.clear();
+    await h.say(1, '1200000001');
+    expect(h.last()).toBe('Muitas buscas seguidas. Espere um minuto.');
+    h.advance(61_000);
+    await h.say(1, '1200000001');
+    expect(h.last()).toContain('MARIA');
+  });
+
+  it('em grupo só responde que é para usar no privado', async () => {
+    const h = await ready();
+    await h.say(1, '1200000001', { chat: 'group' });
+    expect(h.texts()).toEqual(['Use o ROTAS HOB em conversa privada com o bot.']);
+  });
+
+  it('o mesmo update reentregue é tratado uma vez só', async () => {
+    const h = await ready();
+    await h.say(1, '1200000001', { updateId: 777 });
+    await h.say(1, '1200000001', { updateId: 777 });
+    expect(h.texts().filter((t) => t.includes('MARIA DAS DORES')).length).toBe(1);
+  });
+
+  it('update que travou (sem terminar) é reprocessado depois de 60 s', async () => {
+    const h = await ready();
+    expect(await h.data.claimUpdate(555)).toBe(true);
+    expect(await h.data.claimUpdate(555)).toBe(false);
+    h.advance(61_000);
+    expect(await h.data.claimUpdate(555)).toBe(true);
+    await h.data.finishUpdate(555);
+    h.advance(120_000);
+    expect(await h.data.claimUpdate(555)).toBe(false);
+  });
+});
+
+describe('administração de usuários', () => {
+  it('admin autoriza e revoga; quem não é admin não pode', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    await h.makeUser(1, 2, '1234');
+    h.clear();
+    await h.say(2, '/usuarios');
+    expect(h.last()).toBe('Esse comando é só para administradores.');
+    await h.say(1, '/revogar 2');
+    expect(h.last()).toContain('revogado');
+    await h.say(2, '1200000001');
+    expect(h.last()).toBe('🔒 Seu acesso foi encerrado. Fale com o administrador.');
+    await h.say(1, '/revogar 1');
+    expect(h.last()).toBe('Você não pode revogar o próprio acesso.');
+    await h.say(1, '/autorizar abc');
+    expect(h.last()).toContain('Use: /autorizar ID');
+  });
+
+  it('/meuid responde para qualquer pessoa', async () => {
+    const h = makeHarness();
+    await h.say(42, '/meuid');
+    expect(h.last()).toBe('Seu ID no Telegram: <code>42</code>');
+  });
+});
