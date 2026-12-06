@@ -87,3 +87,21 @@ describe('dados reais têm lacunas', () => {
     expect(() => buildSnapshot(r)).not.toThrow();
   });
 });
+
+describe('campos da API 1.24.53 (motorista, litros)', () => {
+  it('usa motorista e soma litros quando a API envia', () => {
+    const raw = fixtureRaw();
+    raw.viagens[0]!.motorista = 'MOTORISTA FICTICIO';
+    raw.coletas[0]!.liters = 1200;
+    raw.coletas[1]!.liters = 800.4;
+    const s = buildSnapshot(raw);
+    expect(s.volume.collectedL).toBe(2000);
+    expect(s.volume.withLiters).toBe(2);
+    expect([...s.routes, ...s.sos].some((r) => r.driver === 'MOTORISTA FICTICIO')).toBe(true);
+  });
+  it('sem os campos, nada é inventado', () => {
+    const s = buildSnapshot(fixtureRaw());
+    expect(s.volume.collectedL).toBeUndefined();
+    expect(s.routes.every((r) => r.driver === undefined)).toBe(true);
+  });
+});

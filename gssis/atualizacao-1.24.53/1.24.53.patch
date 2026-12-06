@@ -1,0 +1,65 @@
+--- a/telegram/src/Core.php	2026-12-06 21:02:35.989053651 +0000
++++ b/telegram/src/Core.php	2026-12-06 21:03:34.457057127 +0000
+@@ -909,3 +909,3 @@
+                         'vinculo'=>$journey?self::key($journey):null,'data_operacional'=>$journey['date']??$day,
+-                        'unidade_externa'=>null,'situacao'=>'conferir','saida'=>null,'chegada'=>null,'regresso'=>null,'ultimo_movimento'=>null,
++                        'unidade_externa'=>null,'situacao'=>'conferir','saida'=>null,'chegada'=>null,'regresso'=>null,'ultimo_movimento'=>null,'motorista'=>null,
+                         'aviso'=>$postArrival?'Movimento após chegada. Conferir a saída da nova viagem.':null,
+@@ -924,2 +924,4 @@
+                 $trip['ultimo_movimento']=$point;
++                $drv=VehicleDrivers::resolve((string)$plate,(string)($e['driver']??''));
++                if($drv['name']!==''&&($trip['motorista']===null||$drv['source']==='attendance'))$trip['motorista']=$drv['name'];
+                 if($type==='saida'){$trip['saida']=$point;$trip['situacao']='em_curso';}
+@@ -1844,2 +1846,10 @@
+     /** Only an explicitly named driver field is retained; never infer a person from a plate. */
++    public static function liters(string $value):?float
++    {
++        $v=preg_replace('/[^\d,.\-]/','',trim($value))??'';if($v==='')return null;
++        if(str_contains($v,','))$v=str_replace(',','.',str_replace('.','',$v));
++        elseif(substr_count($v,'.')>1||preg_match('/^\d{1,3}\.\d{3}$/',$v))$v=str_replace('.','',$v);
++        if(!is_numeric($v))return null;$n=(float)$v;
++        return $n>=0&&$n<=100000?round($n,1):null;
++    }
+     public static function driverName(string $value):string
+@@ -2009,2 +2019,7 @@
+                         'vehicle'=>self::plate($get('veiculo')),'driver'=>self::driverName($get('motorista')?:$get('nome motorista')?:$get('nome do motorista'))];
++                    // 1.24.53: motivo da Pré Coleta/Não Coleta e litros da Coleta, quando o export traz a coluna.
++                    $reason=short(trim(strip_tags((string)($get('motivo')?:$get('motivo visita')?:$get('motivo nao coleta')?:$get('motivo pre coleta')?:$get('justificativa')))),200);
++                    if($reason!==''&&in_array($type,['pre coleta','nao coleta'],true))$record['reason']=$reason;
++                    $liters=in_array($type,['coleta','coleta agregado'],true)?self::liters((string)($get('quantidade')?:$get('qtd')?:$get('volume coletado')?:$get('litros')?:$get('volume'))):null;
++                    if($liters!==null)$record['liters']=$liters;
+                     // Ordem de serviço and Nº atendimento are NOT the Dia de Trabalho identifier.
+@@ -5893,3 +5908,3 @@
+                     case 'rotas':$data=array_values(array_map(fn($p)=>['rota'=>$p['route'],'saida'=>$p['departure']??'','transportadora'=>$p['carrier']??'','produtores'=>array_map(fn($t)=>['codigo'=>$t['code'],'nome'=>$t['name']??''],$p['stops']??[])],$store->plansFor($snapshot,$date)));break;
+-                    case 'coletas':case 'pre_coletas':case 'nao_coletas':$raw=$movement->reconcile($movement->load(),(new DepartureStore($this->dir))->load(),$snapshot);$data=[];foreach($raw['records']??[] as $e){$type=(string)($e['type']??'');if(!empty($e['cancelled'])||substr((string)($e['start']??''),0,10)!==$date->format('Y-m-d')||($code!==''&&$code!==(string)$e['code']))continue;if($r==='coletas'?MovementStore::isCollection($type):$type===($r==='pre_coletas'?'pre coleta':'nao coleta'))$data[]=array_intersect_key($e,array_flip(['code','route','type','start','end','reason','id']));}break;
++                    case 'coletas':case 'pre_coletas':case 'nao_coletas':$raw=$movement->reconcile($movement->load(),(new DepartureStore($this->dir))->load(),$snapshot);$data=[];foreach($raw['records']??[] as $e){$type=(string)($e['type']??'');if(!empty($e['cancelled'])||substr((string)($e['start']??''),0,10)!==$date->format('Y-m-d')||($code!==''&&$code!==(string)$e['code']))continue;if($r==='coletas'?MovementStore::isCollection($type):$type===($r==='pre_coletas'?'pre coleta':'nao coleta')){$row=array_intersect_key($e,array_flip(['code','route','type','start','end','reason','id','vehicle','liters']));$drv=VehicleDrivers::resolve((string)($e['vehicle']??''),(string)($e['driver']??''));if($drv['name']!=='')$row['driver']=$drv['name'];$data[]=$row;}}break;
+                     case 'acoes':$data=array_values(array_map(fn($a)=>array_intersect_key($a,array_flip(['id','code','name','kind','route','date','status','created_at','updated_at'])),array_filter((new CollectionAlerts($this->dir))->load()['alerts']??[],fn($a)=>$a['date']===$date->format('Y-m-d'))));break;
+@@ -5918,3 +5933,3 @@
+ {
+-    public const VERSION='1.24.52';
++    public const VERSION='1.24.53';
+     private static function json(array $data,int $status=200):never
+@@ -6160,3 +6175,3 @@
+ 
+-/** TLC command API 1.24.50. */
++/** TLC command API 1.24.53. */
+ 
+@@ -6247,3 +6262,3 @@
+ {
+-    public const VERSION='1.24.52';
++    public const VERSION='1.24.53';
+     private TlcApiStore $store;
+--- a/telegram/src/Admin.php	2026-12-06 21:02:35.990152971 +0000
++++ b/telegram/src/Admin.php	2026-12-06 21:02:57.676431996 +0000
+@@ -56,3 +56,3 @@
+ {
+-    public const VERSION = '1.24.52';
++    public const VERSION = '1.24.53';
+     public const RELEASE_FILES = ['admin.php','index.php','instalar.php','webhook.php','.htaccess','src/.htaccess',
+--- a/telegram/src/AdminView.php	2026-12-06 21:02:35.988359067 +0000
++++ b/telegram/src/AdminView.php	2026-12-06 21:02:57.678172889 +0000
+@@ -451,3 +451,3 @@
+     <div class="card-body">
+-        <h5>API de comandos · v1.24.52</h5>
++        <h5>API de comandos · v1.24.53</h5>
+         <p>REST: <code>https://gssis.com.br/kml/telegram/admin.php?command_api=1</code></p>

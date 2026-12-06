@@ -49,7 +49,7 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
   const routes: RouteRow[] = raw.programacao.routes.map((p) => {
     const t = tripByRoute.get(routeKey(p.route));
     const row: RouteRow = {
-      route: p.route, carrier: p.carrier, plannedDeparture: p.departure, vehicle: t?.placa ?? p.vehicle,
+      route: p.route, carrier: p.carrier, plannedDeparture: p.departure, vehicle: t?.placa ?? p.vehicle, driver: t?.motorista || undefined,
       producers: p.producers, plannedVolumeL: p.volume, status: 'sem_saida',
     };
     if (t?.saida) {
@@ -71,7 +71,7 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
     .filter((t) => /SOCORRO|SOS/i.test(t.rota ?? '') || !planned.has(routeKey(t.rota)))
     .map((t) => ({
       route: /SOCORRO|SOS/i.test(t.rota ?? '') ? 'Rota SOS' : (t.rota ?? ''), carrier: '', plannedDeparture: '', vehicle: t.placa, producers: 0,
-      status: tripStatus(t), departedAt: hhmm(t.saida?.hora), sos: true,
+      status: tripStatus(t), departedAt: hhmm(t.saida?.hora), sos: true, driver: t.motorista || undefined,
       lastMove: t.ultimo_movimento ? { at: hhmm(t.ultimo_movimento.hora)!, kind: t.ultimo_movimento.tipo, point: t.ultimo_movimento.ponto } : undefined,
     }));
 
@@ -93,6 +93,7 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
     name: nameByCode.get(a.code),
     route: routeByCode.get(a.code),
     reason: (a.motivo ?? a.reason ?? a.justificativa) || undefined,
+    liters: typeof a.liters === 'number' ? a.liters : undefined,
   });
   const byTimeDesc = (a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at);
   const pc = raw.preColetas.map(enrich).sort(byTimeDesc);
@@ -100,6 +101,8 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
   const reasonsAvailable = [...pc, ...nc].some((x) => x.reason);
 
   const lastCollections = raw.coletas.map(enrich).sort(byTimeDesc).slice(0, 8);
+  const withL = raw.coletas.filter((c) => typeof c.liters === 'number');
+  const collectedL = withL.length > 0 ? Math.round(withL.reduce((n, c) => n + (c.liters as number), 0)) : undefined;
 
   const pendings: PendingRow[] = raw.pendencias.rows
     .filter((r) => r.seconds_without_collection !== null && r.seconds_without_collection >= HOURS_48)
@@ -136,6 +139,8 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
       plannedL,
       perProducerL: raw.programacao.producer_count > 0 ? Math.round(plannedL / raw.programacao.producer_count) : 0,
       knownRoutes: raw.programacao.known_volume,
+      collectedL,
+      withLiters: withL.length > 0 ? withL.length : undefined,
     },
   };
 }

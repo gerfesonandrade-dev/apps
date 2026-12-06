@@ -8,6 +8,8 @@ export interface RouteRow {
   carrier: string; // "CPM"
   plannedDeparture: string; // "07:00"
   vehicle?: string;
+  /** nome do motorista, quando o TLC informa (API 1.24.53+). */
+  driver?: string;
   producers: number;
   plannedVolumeL?: number;
   status: TripStatus;
@@ -20,9 +22,9 @@ export interface RouteRow {
   sos?: boolean;
 }
 
-export interface CollectionRow { at: string; code: string; name?: string; route?: string }
+export interface CollectionRow { at: string; code: string; name?: string; route?: string; liters?: number }
 export interface PendingRow { code: string; name: string; route?: string; hours: number; lastCollection?: string }
-export interface AttendanceRow { at: string; code: string; name?: string; route?: string; reason?: string }
+export interface AttendanceRow { at: string; code: string; name?: string; route?: string; reason?: string; liters?: number }
 
 export interface Snapshot {
   date: string; // ISO
@@ -43,7 +45,8 @@ export interface Snapshot {
   /** true quando a API devolveu o motivo de PC/NC; hoje ela não devolve. */
   reasonsAvailable: boolean;
   actionsToday: number;
-  volume: { plannedL: number; perProducerL: number; knownRoutes: number };
+  /** collectedL só existe quando a API devolve litros nas coletas (1.24.53+); withLiters = quantas coletas trouxeram. */
+  volume: { plannedL: number; perProducerL: number; knownRoutes: number; collectedL?: number; withLiters?: number };
 }
 
 export type SnapshotResult =
@@ -55,6 +58,7 @@ export type SnapshotResult =
 export interface RawRoutePlan { rota: string; saida: string; transportadora: string; produtores: { codigo: string; nome: string }[] }
 export interface RawTrip {
   placa: string;
+  motorista?: string | null;
   /** vazio quando o vínculo da viagem com a rota ainda está pendente no TLC */
   rota: string | null;
   data_operacional: string;
@@ -64,7 +68,7 @@ export interface RawTrip {
   regresso: { hora: string } | null;
   ultimo_movimento: { tipo: string; hora: string; ponto: string } | null;
 }
-export interface RawAttendance { id: string; code: string; type: string; start: string; end: string; motivo?: string; reason?: string; justificativa?: string }
+export interface RawAttendance { id: string; code: string; type: string; start: string; end: string; motivo?: string; reason?: string; justificativa?: string; liters?: number | null; driver?: string }
 export interface RawPendingRow {
   code: string; name: string; routes?: string[]; status: string; category: string;
   seconds_without_collection: number | null; last_collection?: string | null;

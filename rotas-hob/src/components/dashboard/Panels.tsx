@@ -62,7 +62,11 @@ export function StatRow({ s }: { s: Snapshot }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <Stat icon={Truck} label="Rotas que saíram" value={`${s.counts.departed} de ${s.counts.planned}`} detail={`${s.counts.inProgress} em curso · ${s.counts.finished} finalizadas`} />
       <Stat icon={Clock} label="Saídas atrasadas" value={String(delayed)} detail={`${s.counts.early} antecipadas · ${s.counts.onTime} no horário`} />
-      <Stat icon={Fuel} label="Volume planejado" value={liters(s.volume.plannedL)} detail={`média de ${liters(s.volume.perProducerL)} por produtor`} />
+      {s.volume.collectedL !== undefined ? (
+        <Stat icon={Fuel} label="Volume coletado" value={liters(s.volume.collectedL)} detail={`${s.volume.withLiters} coletas com litros · planejado ${liters(s.volume.plannedL)}`} />
+      ) : (
+        <Stat icon={Fuel} label="Volume planejado" value={liters(s.volume.plannedL)} detail={`média de ${liters(s.volume.perProducerL)} por produtor`} />
+      )}
       <Stat icon={Ban} label="Sem coleta há 48 h ou mais" value={String(s.over48Total)} detail={`${s.over72Total} com 72 h ou mais`} />
     </div>
   );
@@ -120,6 +124,7 @@ export function LastCollections({ s }: { s: Snapshot }) {
                 <div className="truncate text-sm font-medium" title={c.name}>{c.name ?? 'Produtor'}</div>
                 <div className="truncate text-xs text-text-muted"><span className="font-mono">{c.code}</span>{c.route ? ` · rota ${c.route}` : ''}</div>
               </div>
+              {c.liters !== undefined && <span className="flex-none text-xs font-semibold tabular-nums">{liters(c.liters)}</span>}
             </li>
           ))}
         </ul>
@@ -219,13 +224,13 @@ export function OnRoute({ s }: { s: Snapshot }) {
               <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface"><Truck aria-hidden size={18} /></span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">Rota {r.route}</div>
-                <div className="truncate text-xs text-text-muted"><span className="font-mono">{r.vehicle}</span>{r.lastMove ? ` · última leitura ${r.lastMove.at}` : ''}</div>
+                <div className="truncate text-xs text-text-muted">{r.driver ? `${r.driver} · ` : ''}<span className="font-mono">{r.vehicle}</span>{r.lastMove ? ` · última leitura ${r.lastMove.at}` : ''}</div>
               </div>
             </li>
           ))}
         </ul>
       )}
-      <p className="m-0 mt-3 text-xs text-text-muted">O TLC informa o veículo, não o nome do motorista.</p>
+      {s.onRoute.length > 0 && !s.onRoute.some((r) => r.driver) && <p className="m-0 mt-3 text-xs text-text-muted">O TLC informou só o veículo, sem o nome do motorista.</p>}
     </Card>
   );
 }
