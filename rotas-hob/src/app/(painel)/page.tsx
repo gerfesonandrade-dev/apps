@@ -3,7 +3,9 @@ import { Hero, LastCollections, OnRoute, Over48, PcNc, RoutesTable, SosActions, 
 import { dayOf, timeOf } from '@/components/dashboard/format';
 import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
-import { fmtDate } from '@/lib/bot/format';
+import Link from 'next/link';
+import { fmtDate, fmtDateTime } from '@/lib/bot/format';
+import { recentImportFailure, STAGE_LABEL, type ImportStage } from '@/lib/import/failure';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
 import { getSnapshot } from '@/lib/tlc/client';
@@ -14,7 +16,11 @@ export const dynamic = 'force-dynamic';
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
   const user = await requirePanelUser();
-  const [res, stats] = await Promise.all([getSnapshot(), getData().stats()]);
+  const [res, stats, failure] = await Promise.all([
+    getSnapshot(),
+    getData().stats(),
+    user.role === 'admin' ? recentImportFailure(getData(), Date.now()) : null,
+  ]);
   const first = user.displayName.split(' ')[0];
   const base = fmtDate(stats.dataAsOf);
 
@@ -32,6 +38,14 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         )}
       </div>
 
+      {failure && (
+        <div className="mb-4">
+          <Alert variant="error" title="Um envio falhou nos últimos 7 dias.">
+            Falha em {STAGE_LABEL[(failure.etapa as ImportStage) in STAGE_LABEL ? (failure.etapa as ImportStage) : 'conferir']} de um envio, em {fmtDateTime(new Date(failure.at).toISOString())}.{' '}
+            <Link href="/auditoria?grupo=importacao" className="font-semibold underline">Ver na Auditoria</Link>
+          </Alert>
+        </div>
+      )}
       {erro === 'permissao' && <div className="mb-4"><Alert variant="warning" title="Sem permissão.">Essa tela é só para administradores.</Alert></div>}
 
       {res.state === 'off' && (

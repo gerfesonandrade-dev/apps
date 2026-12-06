@@ -382,6 +382,23 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     clean(A);
   });
 
+  // ---------- falha de envio: aviso no Início só para administrador ----------
+  await test('FL-H1', 'falha registrada aparece como aviso no Início do administrador (não do consulta) e na Auditoria', async () => {
+    const url = process.env.DATABASE_URL;
+    ok(url && /(dev|e2e|test)/i.test(url), 'DATABASE_URL de dev/e2e precisa estar no ambiente');
+    require('node:child_process').execFileSync('psql', [url, '-qc', `insert into audit_log (action, meta) values ('importacao.falha', '{"etapa":"aplicar","tipo":"PostgresError","codigo":"23505"}')`]);
+    await go(A, '/');
+    await A.getByText('Um envio falhou nos últimos 7 dias').waitFor({ timeout: 10000 }).catch(() => { throw new Error('sem o aviso no Início'); });
+    ok(await A.getByText('a aplicação', { exact: false }).count(), 'sem a etapa');
+    await axeOk(A);
+    await A.getByRole('link', { name: 'Ver na Auditoria' }).click(); await A.waitForURL(/auditoria\?grupo=importacao/);
+    await A.getByText('Falha inesperada num envio').first().waitFor({ timeout: 10000 });
+    const ctx = await ctxFor(S.consulta); const C = await watched(ctx);
+    await go(C, '/'); await C.waitForTimeout(1000);
+    ok(!(await C.getByText('Um envio falhou').count()), 'consulta viu o aviso');
+    await ctx.close();
+  });
+
   await admin.close();
   await browser.close();
 

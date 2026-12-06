@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSql } from '@/lib/db';
+import { getData } from '@/lib/data';
+import { alertAdmins } from '@/lib/bot/alert';
+import { reportImportFailure } from '@/lib/import/failure';
 import { BatchError, createBatch } from '@/lib/import/batches';
 import { MAX_UPLOAD_BYTES, unpackUpload, UploadError } from '@/lib/import/upload';
 import { getPanelUser, sameOrigin } from '@/lib/panel';
@@ -44,6 +47,7 @@ export async function POST(req: Request) {
     if (e instanceof BatchError) return NextResponse.json({ erro: e.message, id: e.batchId }, { status: 409 });
     if (e instanceof UploadError) return NextResponse.json({ erro: e.message }, { status: 400 });
     console.error('importação falhou:', (e as Error).name); // sem a mensagem: pode ter dado do arquivo
+    await reportImportFailure(getData(), { stage: 'conferir', error: e, actorId: user.id }, alertAdmins);
     return NextResponse.json({ erro: 'Não foi possível conferir o arquivo. Tente de novo e, se repetir, avise o suporte.' }, { status: 500 });
   }
 }

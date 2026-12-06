@@ -53,7 +53,7 @@ F-051,dados,Comparar o lote com o que está vigente (novos / alterados / ausente
 F-052,busca,"Buscar ponto de apoio (laticínio, lavador, balsa)",should,B03,F03,melhoria,yes,"""apoio balsa"", ""/apoio lavador"", ""apoio laticínios"" (tipo, nome ou código; todas as palavras); botões Mapa e Como chegar; apoio sem coordenada válida é avisado"
 F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,melhoria,partial,"botão ""Ver no mapa"" na rota (painel); falta o link com as paradas para o bot"
 F-054,acesso,Limite de buscas por usuário,should,B03,F02,melhoria,yes,30 buscas por minuto por usuário (configurável)
-F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria,no,ainda não
+F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria,yes,"falha inesperada ao conferir/aplicar/arquivar/restaurar/descartar vai para a Auditoria (etapa, tipo e código do erro, nunca a mensagem), aviso no Início do administrador por 7 dias e mensagem no Telegram dos administradores; não cobre falha do cron nem do bot"
 F-056,privacidade,Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor),must,S05,F06,melhoria,partial,envio parado é apagado em 7 dias e o arquivo sai ao aplicar; Storage real e backups do provedor não testados
 F-057,plataforma,Testes de referência do importador com os KML reais,must,S03,F06,melhoria,partial,"testes com fixtures fictícias; os KML reais rodam só localmente (31 produtores lidos, 0 ignorados)"
 F-058,acesso,Limitar o usuário a sub-regiões (adiado para depois da v1),could,S06,F05,melhoria,no,ainda não

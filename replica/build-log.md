@@ -200,3 +200,11 @@ O aviso de novo pedido de acesso agora traz os botões **Aprovar** e **Recusar**
 ## Buscar ponto de apoio no bot (2026-12-06)
 
 Novo: `apoio balsa`, `/apoio lavador`, `apoio laticínios`. A busca acha por tipo, nome ou código (acento e plural não importam; todas as palavras precisam bater). Um resultado abre direto com **Mapa** e **Como chegar**; vários viram lista de botões (até o tamanho de página das Configurações, com aviso de quantos há). Apoio com coordenada fora da faixa aparece com o aviso e sem mapa. A busca conta no limite por minuto e fica no `search_log` como "apoio …" (mesma retenção de 90 dias). Dado: `searchSupportPoints` nas duas camadas (Postgres sobre `support_points`; memória a partir das rotas carregadas), contrato testado nas duas, mais 5 testes no bot. 252 testes, tsc.
+
+## Registro de erros e alerta de falha na importação (2026-12-06)
+
+Antes, uma falha inesperada ao conferir, aplicar, arquivar, restaurar ou descartar só ia para o `console.error` do servidor, e o administrador via "não foi possível". Agora (`src/lib/import/failure.ts`): a falha vira uma linha `importacao.falha` na Auditoria (etapa, tipo e código do erro, id do envio), os administradores ativos recebem um aviso no Telegram, e o Início do administrador mostra um alerta por 7 dias com link para a Auditoria. **A mensagem do erro nunca é gravada nem enviada** (pode trazer pedaço do arquivo, com nome ou coordenada); id de envio inválido é descartado. Erro de uso (arquivo repetido, estado errado, arquivo inválido) não conta, a tela já explica. O registro e o aviso nunca lançam erro nem escondem o erro original.
+
+Fora do alcance: falha do cron de limpeza e do bot (ficam só no log do servidor); isso pede uma ferramenta de monitoramento no deploy.
+
+Verificação: 257 testes (5 novos de falha), tsc, build e 31 casos e2e (novo FL-H1: aviso para administrador, ausente para consulta, axe, link para a Auditoria).

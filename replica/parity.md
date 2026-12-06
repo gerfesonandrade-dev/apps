@@ -1,11 +1,11 @@
-## Parity: 91.0 / 100
+## Parity: 92.2 / 100
 
-features 91.0  (63 counted, must-haves 36 of 41 done)
+features 92.2  (63 counted, must-haves 36 of 41 done)
 
 Not shippable yet: 5 must-have features are not done.
 
 ## By area, weakest first
-- plataforma                    30.0  (2 features)
+- plataforma                    70.0  (2 features)
 - dados                         83.3  (12 features)
 - privacidade                   83.3  (3 features)
 - rotas                         94.4  (7 features)
@@ -19,7 +19,6 @@ Not shippable yet: 5 must-have features are not done.
 - [must] painel: Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota), partial
 - [must] plataforma: Testes de referência do importador com os KML reais, partial
 - [must] privacidade: Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor), partial
-- [should] plataforma: Registro de erros e alerta de falha na importação, no
 - [should] rotas: Abrir a rota inteira no mapa (link com as paradas), partial
 - [could] acesso: Limitar o usuário a sub-regiões (adiado para depois da v1), no
 - [could] busca: Produtores perto de mim (mensagem de localização), no
@@ -52,6 +51,6 @@ Nenhum S1 ou S2 aberto (BUG-006, S1, foi corrigido).
 
 1. Rodar o importador com os KML reais e ajustar o que o formato real mostrar (fecha F-031, F-036, F-057).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
-3. Registro de erros e alerta de falha na importação (F-055).
-4. Aviso ao admin quando os dados passam de N dias sem atualização (F-040).
+3. Aviso ao admin quando os dados passam de N dias sem atualização (F-040).
+4. Produtores perto de mim, por localização (F-024).
 5. Registro de erros e alerta de falha de importação (F-055).
