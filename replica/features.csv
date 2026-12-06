@@ -22,7 +22,7 @@ F-020,busca,Baixar KML individual com um único Placemark,must,B05,F03,paridade,
 F-021,busca,Produtor com várias coordenadas: listar todas sem escolher,must,B05,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-022,busca,Ignorar coordenadas inválidas no mapa e na busca,must,B05,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-023,busca,Em quais rotas o produtor está (e em que posição),should,B05,F03,melhoria,yes,"bot (ficha do produtor) e painel (seção Rotas na ficha, com link para a rota e a posição da parada)"
-F-024,busca,Produtores perto de mim (mensagem de localização),could,B09,F03,melhoria,no,M5
+F-024,busca,Produtores perto de mim (mensagem de localização),could,B09,F03,melhoria,yes,"mensagem de localização do Telegram: até 5 km (20 km se não houver ninguém), do mais perto ao mais longe, botão para a ficha; a posição não é guardada"
 F-025,rotas,Consultar rota por código (rota 55001),must,B06,F04,paridade,yes,"bot: ""rota 55001"" resume a rota; painel: lista e ficha (testado)"
 F-026,rotas,Consultar rota com sufixo (rota 55106 R),must,B06,F04,paridade,yes,"bot e painel: ""rota 55106 R""; sem a letra, se há mais de uma versão o bot pergunta qual"
 F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade,yes,"bot: botão ""Ver produtores"" (paradas em ordem, mensagens divididas no limite do Telegram); painel: ficha com link para o produtor"

@@ -316,6 +316,21 @@ describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
       // cada rota traz o id para o link do painel
       for (const r of await data.getProducerRoutes(maria.id)) expect((await data.getRoute(r.routeId!))?.label).toBe(r.label);
     });
+    it('produtores perto de um ponto: do mais perto ao mais longe, cada um uma vez, dentro do raio', async () => {
+      // a casa da Maria (1200000001); ela tem uma segunda coordenada a ~12 km dali
+      const near = await data.producersNear(-10.1306733, -37.5840883, { radiusM: 100 });
+      expect(near.map((p) => p.code)).toEqual(['1200000001']);
+      expect(near[0]!.distanceM).toBeLessThan(2);
+      const wide = await data.producersNear(-10.1306733, -37.5840883, { radiusM: 50_000, limit: 50 });
+      expect(new Set(wide.map((p) => p.id)).size).toBe(wide.length); // ninguém repetido
+      expect(wide.length).toBeGreaterThan(1);
+      expect(wide.map((p) => p.distanceM)).toEqual([...wide.map((p) => p.distanceM)].sort((a, b) => a - b));
+      expect(wide[0]!.code).toBe('1200000001');
+      expect((await data.producersNear(-10.1306733, -37.5840883, { radiusM: 50_000, limit: 2 })).length).toBe(2);
+      // longe de tudo, e entradas inválidas
+      expect(await data.producersNear(40, 10, { radiusM: 5000 })).toEqual([]);
+      for (const [a, b] of [[NaN, 0], [95, 0], [0, 200]] as const) expect(await data.producersNear(a, b)).toEqual([]);
+    });
     it('busca ponto de apoio por tipo, nome e código; todas as palavras precisam bater', async () => {
       const names = async (q: string) => (await data.searchSupportPoints(q)).items.map((p) => p.name);
       expect(await names('balsa')).toEqual(['BALSA TESTE']);

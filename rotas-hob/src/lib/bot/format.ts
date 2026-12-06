@@ -109,6 +109,12 @@ export function truncate(t: string, max: number): string {
 export const buttonLabel = (code: string, name: string) => truncate(`${code} · ${name}`, 32);
 
 /** Link de navegação do Google Maps. Sem chave, sem custo. */
+/** "850 m" até 1 km; depois "1,2 km". */
+export function fmtDistance(m: number): string {
+  if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+  return `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(m / 1000)} km`;
+}
+
 export function supportText(p: SupportPointView): string {
   const head = `<b>${esc(p.name)}</b>\n${SUPPORT_KIND_LABEL[p.kind]}${p.code ? ` · <code>${esc(p.code)}</code>` : ''}`;
   return p.valid ? head : `${head}\nSem coordenada válida no arquivo: não dá para abrir o mapa.`;

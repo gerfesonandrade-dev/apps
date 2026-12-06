@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AppUser, DataLayer, PinState, Producer, RouteDetail } from '../data/types';
 import { changeUser } from '../admin/users';
 import {
-  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, routeStopsMessages, routeSummary, supportText, validLocations,
+  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtDistance, fmtTime, producerKml, routeStopsMessages, routeSummary, supportText, validLocations,
 } from './format';
 import { M } from './messages';
 import type { SupportPointView } from '../data/types';
@@ -552,6 +552,38 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     }
     await reply(ctx, M.routeMany(esc(code)), kb);
   }
+
+  // Localização do Telegram: produtores perto. A posição da pessoa não é guardada em lugar nenhum
+  // (nem no registro de buscas): só vira a consulta e some.
+  bot.on('message:location', async (ctx) => {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (!g.ok) return;
+    const recent = await data.countRecentSearches(g.user.id, now() - 60_000);
+    if (recent >= perMinute) {
+      await reply(ctx, M.tooMany);
+      return;
+    }
+    const { latitude, longitude } = ctx.message.location;
+    let km = 5;
+    let found = await data.producersNear(latitude, longitude, { radiusM: 5000, limit: pageSize });
+    let wide = false;
+    if (!found.length) {
+      km = 20;
+      wide = true;
+      found = await data.producersNear(latitude, longitude, { radiusM: 20_000, limit: pageSize });
+    }
+    await data.logSearch(g.user.id, 'perto de mim', found.length);
+    if (!found.length) {
+      await reply(ctx, M.nearNone(km));
+      return;
+    }
+    const kb = new InlineKeyboard();
+    for (const it of found) {
+      const token = await data.createCallbackToken({ userId: g.user.id, action: 'ficha', payload: { id: it.id }, expiresAt: now() + 3_600_000 });
+      kb.text(`${fmtDistance(it.distanceM)} · ${it.code} ${it.name}`.slice(0, 48), `t:${token}`).row();
+    }
+    await reply(ctx, M.nearFound(found.length, km, wide), kb);
+  });
 
   bot.command('apoio', async (ctx) => {
     const g = await gate(ctx, { treatTextAsPin: false });

@@ -231,6 +231,8 @@ export interface DataLayer {
   listProducers(opts?: { limit?: number; offset?: number }): Promise<SearchResult>;
   getProducer(id: string): Promise<Producer | null>;
   getProducerRoutes(id: string): Promise<ProducerRoute[]>;
+  /** produtores com coordenada válida até `radiusM` metros do ponto, do mais perto ao mais longe (cada um uma vez só) */
+  producersNear(lat: number, lon: number, opts?: { radiusM?: number; limit?: number }): Promise<{ id: string; code: string; name: string; distanceM: number }[]>;
   /** pontos de apoio por nome, código ou tipo; todas as palavras precisam bater */
   searchSupportPoints(query: string, opts?: { limit?: number; offset?: number }): Promise<{ items: SupportPointView[]; total: number }>;
   stats(): Promise<Stats>;

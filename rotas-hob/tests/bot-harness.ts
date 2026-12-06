@@ -52,6 +52,18 @@ export function makeHarness(opts: { failDelete?: boolean; data?: MemoryData; con
         },
       } as any);
     },
+    async sendLocation(from: number, latitude: number, longitude: number) {
+      uid += 1;
+      await bot.handleUpdate({
+        update_id: uid,
+        message: {
+          message_id: uid, date: Math.floor(clock / 1000),
+          chat: { id: from, type: 'private', first_name: 'U' } as any,
+          from: { id: from, is_bot: false, first_name: `User${from}` },
+          location: { latitude, longitude },
+        },
+      } as any);
+    },
     async press(from: number, data2: string) {
       uid += 1;
       await bot.handleUpdate({

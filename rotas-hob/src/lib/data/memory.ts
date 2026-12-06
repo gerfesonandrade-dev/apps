@@ -184,6 +184,27 @@ export class MemoryData implements DataLayer {
       .map((r) => (idOf.has(r.label) ? { ...r, routeId: idOf.get(r.label)! } : { ...r }))
       .sort((a, b) => a.label.localeCompare(b.label) || a.seq - b.seq);
   }
+  async producersNear(lat: number, lon: number, opts: { radiusM?: number; limit?: number } = {}) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+    const radius = Math.min(opts.radiusM ?? 5000, 50_000);
+    const limit = Math.min(Math.max(Math.round(opts.limit ?? 8), 1), 50);
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const dist = (a: { lat: number; lon: number }) => {
+      const dLat = rad(a.lat - lat), dLon = rad(a.lon - lon);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(a.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+    };
+    const out: { id: string; code: string; name: string; distanceM: number }[] = [];
+    for (const p of this.producers.values()) {
+      if (!p.active) continue;
+      const ds = p.locations.filter((l) => l.valid).map(dist);
+      if (!ds.length) continue;
+      const d = Math.min(...ds);
+      if (d <= radius) out.push({ id: p.id, code: p.code, name: p.name, distanceM: d });
+    }
+    return out.sort((a, b) => a.distanceM - b.distanceM).slice(0, limit);
+  }
+
   async searchSupportPoints(query: string, opts: { limit?: number; offset?: number } = {}): Promise<{ items: SupportPointView[]; total: number }> {
     const tokens = supportTokens(query);
     if (!tokens.length) return { items: [], total: 0 };

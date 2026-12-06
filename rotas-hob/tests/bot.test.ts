@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeHarness, BOOT, expectIncludes } from './bot-harness';
 import { MemoryData } from '@/lib/data/memory';
 import { routeStopsMessages } from '@/lib/bot/format';
@@ -607,5 +607,52 @@ describe('ponto de apoio no bot', () => {
     const h = await ready();
     await h.say(1, 'apoio <b>x</b>');
     expect(h.last()).not.toContain('<b>x</b>');
+  });
+});
+
+describe('produtores perto de mim', () => {
+  const ready = async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1);
+    h.clear();
+    return h;
+  };
+
+  it('a localização lista os produtores por distância, com botão para a ficha', async () => {
+    const h = await ready();
+    await h.sendLocation(1, -10.1306733, -37.5840883); // em cima da casa da Maria
+    expect(h.last()).toContain('em até 5 km de você');
+    const btns = h.buttons();
+    expect(btns[0]!.text).toContain('1200000001');
+    expect(btns[0]!.text).toMatch(/^\d+ m ·/);
+    h.clear();
+    await h.press(1, btns[0]!.callback_data!);
+    expect(h.last()).toContain('MARIA DAS DORES EXEMPLO');
+  });
+
+  it('sem ninguém perto, amplia para 20 km e avisa; sem ninguém, diz que não achou', async () => {
+    const h = await ready();
+    await h.sendLocation(1, -10.1306733 + 0.09, -37.5840883); // ~10 km ao norte
+    expect(h.last()).toContain('Ninguém em até 5 km');
+    h.clear();
+    await h.sendLocation(1, 40, 10);
+    expect(h.last()).toContain('Nenhum produtor com coordenada em até 20 km');
+  });
+
+  it('a posição não é guardada: o registro de buscas só diz "perto de mim", sem coordenada', async () => {
+    const h = await ready();
+    const seen: string[] = [];
+    const spy = vi.spyOn(h.data as any, 'logSearch').mockImplementation(async (...a: any[]) => { seen.push(String(a[1])); });
+    await h.sendLocation(1, -10.1306733, -37.5840883);
+    expect(seen).toEqual(['perto de mim']);
+    expect(JSON.stringify(h.calls)).not.toContain('perto de mim'); // nada de eco da posição de volta
+  });
+
+  it('só quem tem acesso e sessão consulta por localização', async () => {
+    const h = await ready();
+    h.clear();
+    await h.sendLocation(2, -10.1306733, -37.5840883);
+    expect(h.last()).toContain('ainda não foi liberado');
+    expect(h.last()).not.toContain('MARIA');
   });
 });

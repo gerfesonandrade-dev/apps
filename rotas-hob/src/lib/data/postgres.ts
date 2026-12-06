@@ -130,6 +130,12 @@ export class PostgresData implements DataLayer {
     return rows.map((r) => ({ label: r.route_label, seq: Number(r.seq), routeId: r.route_id as string }));
   }
 
+  async producersNear(lat: number, lon: number, opts: { radiusM?: number; limit?: number } = {}) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+    const rows = await this.sql<Row[]>`select * from hob_producers_near(${lat}::float8, ${lon}::float8, ${Math.round(opts.radiusM ?? 5000)}::int, ${Math.round(opts.limit ?? 8)}::int)`;
+    return rows.map((r) => ({ id: r.producer_id as string, code: r.code as string, name: r.name as string, distanceM: Number(r.distance_m) }));
+  }
+
   async searchSupportPoints(query: string, opts: { limit?: number; offset?: number } = {}): Promise<{ items: SupportPointView[]; total: number }> {
     const tokens = supportTokens(query);
     if (!tokens.length) return { items: [], total: 0 };

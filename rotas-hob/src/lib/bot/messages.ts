@@ -1,7 +1,7 @@
 // Textos do bot (pt-BR). Fonte: replica/design/bot-messages.md. Escritos do zero.
 export const M = {
   welcome:
-    '<b>ROTAS HOB</b>\nBusque produtores e rotas de coleta.\n\nEnvie o código ou parte do nome do produtor.\nPara uma rota, envie "rota 55001" ou "rota 55106 R".\nPara laticínio, lavador ou balsa, envie "apoio balsa".\n/painel abre o painel · /pin troca o PIN · /sair encerra a sessão',
+    '<b>ROTAS HOB</b>\nBusque produtores e rotas de coleta.\n\nEnvie o código ou parte do nome do produtor.\nPara uma rota, envie "rota 55001" ou "rota 55106 R".\nPara laticínio, lavador ou balsa, envie "apoio balsa".\nPara os produtores perto de você, envie a sua localização (clipe → Localização).\n/painel abre o painel · /pin troca o PIN · /sair encerra a sessão',
   notAuthorized: '🔒 Seu acesso ainda não foi liberado. Pedi ao administrador; você recebe um aviso aqui.',
   revoked: '🔒 Seu acesso foi encerrado. Fale com o administrador.',
   createPin: 'Crie um PIN de 4 a 6 números. Eu apago a sua mensagem em seguida.',
@@ -24,6 +24,8 @@ export const M = {
   tooManyResults: 'Muitos resultados. Digite mais do nome ou o código.',
   found: (n: number, q: string) => `Achei ${n} produtores para "${q}":`,
   foreignButton: 'Esse botão é de outra conversa. Faça a busca de novo.',
+  nearNone: (km: number) => `Nenhum produtor com coordenada em até ${km} km de você.`,
+  nearFound: (n: number, km: number, wide: boolean) => `${wide ? 'Ninguém em até 5 km. ' : ''}${n} ${n === 1 ? 'produtor' : 'produtores'} em até ${km} km de você, do mais perto ao mais longe:`,
   supportUsage: 'Envie "apoio" e o nome ou o tipo, por exemplo "apoio balsa", "apoio lavador" ou "apoio laticínio".',
   supportNone: (q: string) => `Nenhum ponto de apoio para "${q}". Tente o tipo (laticínio, lavador, balsa, garagem) ou parte do nome.`,
   supportFound: (n: number, shown: number, q: string) => (n > shown ? `Achei ${n} pontos de apoio para "${q}"; mostro os ${shown} primeiros. Refine a busca para ver os outros:` : `Achei ${n} pontos de apoio para "${q}":`),
