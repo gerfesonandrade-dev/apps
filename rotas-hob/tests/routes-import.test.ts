@@ -7,7 +7,7 @@ import { zipSync, strToU8 } from 'fflate';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresData } from '@/lib/data/postgres';
-import { applyBatch, BatchError, createRouteBatch, discardBatch, getBatch, listBatches } from '@/lib/import/batches';
+import { applyBatch, archiveBatch, BatchError, createRouteBatch, discardBatch, getBatch, listBatches, restoreBatch } from '@/lib/import/batches';
 import { applyProducers } from '@/lib/import/producers';
 import { unpackUpload } from '@/lib/import/upload';
 import { loadFixtureProducers } from './helpers';
@@ -55,7 +55,7 @@ describe.skipIf(!url)('importação de rotas (Postgres)', () => {
   });
 
   it('recusa o mesmo arquivo enquanto o lote está esperando', async () => {
-    await expect(createRouteBatch(sql, upload('rotas.kml', FIXTURE))).rejects.toMatchObject({ name: 'BatchError', batchId: first });
+    await expect(createRouteBatch(sql, upload('rotas.kml', FIXTURE))).rejects.toMatchObject({ name: 'BatchError', code: 'duplicado', batchId: first });
   });
 
   it('aplica: rotas vigentes, paradas em ordem, trajeto, apoios e produtor ligado à rota', async () => {
@@ -138,10 +138,15 @@ describe.skipIf(!url)('importação de rotas (Postgres)', () => {
   it('arquivar o segundo envio devolve a versão anterior; restaurar traz a nova de volta', async () => {
     const stopsOf = async () => (await data.getRoute((await data.listRoutes({ q: '55901' })).items[0]!.id))!.stops.length;
     expect(await stopsOf()).toBe(6);
-    await sql`select hob_archive_batch(${second})`;
+    await archiveBatch(sql, second, null);
+    expect((await getBatch(sql, second))!.status).toBe('arquivado');
     expect(await stopsOf()).toBe(7);
-    await sql`select hob_restore_batch(${second})`;
+    await expect(archiveBatch(sql, second, null)).rejects.toMatchObject({ name: 'BatchError', code: 'estado' });
+    await restoreBatch(sql, second, null);
+    expect((await getBatch(sql, second))!.status).toBe('aplicado');
     expect(await stopsOf()).toBe(6);
+    await expect(restoreBatch(sql, second, null)).rejects.toMatchObject({ code: 'estado' });
+    await expect(archiveBatch(sql, 'x', null)).rejects.toMatchObject({ code: 'nao_encontrado' });
   });
 
   it('coordenada nova de produtor cadastrado é somada, sem escolher nem corrigir', async () => {

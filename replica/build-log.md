@@ -101,3 +101,22 @@ Revisão com telas reais em 1440 e 390 px, claro e escuro. Mudanças:
 - Entrar e abrir o painel: nova moldura de marca (faixa navy + cartão, passos numerados, botão para abrir o bot).
 - Verificação: typecheck, testes, build, axe 0 violações (claro/escuro, 390/1440, incluindo login e entrar), sem rolagem horizontal.
 Pendente do design: a "nova logo" não chegou; a tela usa os arquivos do manual em `public/brand/`. Trocar é substituir os PNG (ou um SVG) e rodar o build.
+
+## Importador de rotas e telas de envio (2026-12-06)
+
+M2 e M3 do importador: o KML de rotas do SmartQuestion entra pelo painel, é conferido e só então aplicado.
+
+- `src/lib/kml/routes.ts`: recorta cada rota do export combinado no texto original (o download devolve o trecho como veio), lê paradas na ordem, trajeto e distância. Coordenada fora da faixa é gravada e marcada, nunca corrigida.
+- `src/lib/import/`: `upload.ts` (KML, KMZ/ZIP, gzip; limites de arquivos, bytes e nome de entrada), `routes.ts` (comparar e aplicar), `batches.ts` (enviar → conferir → aplicar/descartar/arquivar/restaurar). Mesmo conteúdo que a versão vigente não cria versão nova; versão antiga fica e volta com o arquivar.
+- Coordenadas de produtor que vêm no arquivo de rotas entram como `rota_kml`, somadas às existentes. A conferência conta quantas são novas e avisa se for uma parte grande da base.
+- LGPD: produtor apagado a pedido não volta (parada anonimizada, Placemark removido do KML guardado). O arquivo enviado é apagado ao aplicar ou descartar.
+- Telas: Enviar, Conferência, Envios, Rotas (lista, ficha, download do KML). Migração `0003_import_flow.sql`.
+
+Verificação: 173 testes (com banco), typecheck, build, axe 0 violações em 14 telas (1440 e 390 px), sem rolagem horizontal. Fluxo completo num servidor real com Postgres real e PostGIS: enviar arquivo errado, enviar o certo, aplicar, ver a rota, baixar o KML, arquivar, restaurar, e perfil de consulta barrado. Arquivo sintético de 59 rotas e 1.239 paradas: conferir ~0,2 s, aplicar ~0,4 s.
+
+**Risco aberto:** o formato foi escrito a partir do recon (`Folder` por rota com "Trajeto Planejado" e "Pontos Planejados"). O KML real de rotas não estava disponível nesta sessão; falta rodá-lo e conferir distância, tipo dos apoios e contagens (59 rotas, 900 paradas de produtor, 257 de apoio).
+
+Mais difícil do que parecia: o limite de 4,5 MB do corpo de requisição na Vercel (o KML tem ~5,6 MB). Solução: gzip no navegador; o caminho definitivo é URL assinada para o Storage.
+
+Fora desta rodada: comando `rota` do bot, mapa, histórico de versões na tela, importar produtores pelo painel, retenção/limpeza de envios antigos.
+

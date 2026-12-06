@@ -5,7 +5,7 @@ Bot de Telegram e painel para produtores e rotas de coleta. Plano em `../replica
 ```bash
 cd rotas-hob
 npm install
-npm test                 # 34 testes
+npm test                 # 173 testes (51 só rodam com TEST_DATABASE_URL)
 npm run dev              # painel em http://localhost:3000 (prévia, dados fictícios)
 ```
 
@@ -39,6 +39,18 @@ npm run migrate                                   # aplica db/migrations/*.sql (
 npm run import:produtores -- fixtures/producers   # importa KMLs de produtor como um lote
 TEST_DATABASE_URL=postgresql://.../hob_test npm test   # inclui testes de banco e de RLS (apaga dados!)
 ```
+
+### Importar rotas pelo painel
+
+Com `DATABASE_URL` configurado, o administrador usa **Enviar** (`/importar`) e **Envios** (`/envios`):
+
+1. envia o KML de rotas do SmartQuestion (ou um ZIP/KMZ com KML dentro, até 4 MB; o navegador comprime o KML antes de enviar);
+2. confere: rotas novas, alteradas, ausentes e avisos. **Nada vigente muda ainda**;
+3. aplica (uma transação; a rota nova vale na hora) ou descarta. Dá para arquivar e restaurar um envio aplicado.
+
+Importe os **produtores antes** (`npm run import:produtores`): as paradas só ligam à ficha se o produtor já existe.
+O arquivo enviado fica guardado só até aplicar ou descartar (tabela `import_files`); o KML de cada rota
+fica em `route_versions.kml_xml`. Rotas que não vêm num envio continuam como estão.
 
 Sem `DATABASE_URL` o app usa a camada de memória com produtores fictícios (`fixtures/`).
 Veja `../replica/backend.md` para o que falta configurar (Supabase, bot, Vercel).

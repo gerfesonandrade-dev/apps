@@ -14,9 +14,11 @@ import { unpackUpload, UploadError, type UnpackedKml } from './upload';
 type Sql = postgres.Sql;
 type Row = Record<string, any>;
 
-/** Erro com texto que pode ir para a tela do administrador. */
+export type BatchErrorCode = 'nao_encontrado' | 'estado' | 'erros' | 'arquivo' | 'duplicado' | 'tipo';
+
+/** Erro com texto que pode ir para a tela do administrador; `code` escolhe a mensagem nas páginas. */
 export class BatchError extends Error {
-  constructor(message: string, readonly batchId?: string) {
+  constructor(message: string, readonly code: BatchErrorCode, readonly batchId?: string) {
     super(message);
     this.name = 'BatchError';
   }
@@ -111,7 +113,7 @@ export async function createRouteBatch(
   const sha = createHash('sha256').update(input.raw).digest('hex');
   const [dup] = await sql<Row[]>`select id, status from import_batches where sha256 = ${sha} and status in ('conferido','aplicado')`;
   if (dup) {
-    throw new BatchError(dup.status === 'aplicado' ? 'Este arquivo já foi aplicado antes.' : 'Este arquivo já foi enviado e está esperando conferência.', dup.id);
+    throw new BatchError(dup.status === 'aplicado' ? 'Este arquivo já foi aplicado antes.' : 'Este arquivo já foi enviado e está esperando conferência.', 'duplicado', dup.id);
   }
 
   let parsed;
@@ -156,16 +158,16 @@ export async function createRouteBatch(
 
 /** Aplica um lote conferido. Tudo ou nada: se algo falha, nada muda. */
 export async function applyBatch(sql: Sql, id: string, actorId: string | null): Promise<Record<string, number>> {
-  if (!isUuid(id)) throw new BatchError('Envio não encontrado.');
+  if (!isUuid(id)) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
   return sql.begin(async (tx) => {
     const [b] = await tx<Row[]>`select id, status, kind, original_filename from import_batches where id = ${id} for update`;
-    if (!b) throw new BatchError('Envio não encontrado.');
-    if (b.status !== 'conferido') throw new BatchError('Só um envio conferido pode ser aplicado.', id);
-    if (b.kind !== 'rotas') throw new BatchError('Só envios de rotas podem ser aplicados pelo painel.', id);
+    if (!b) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
+    if (b.status !== 'conferido') throw new BatchError('Só um envio conferido pode ser aplicado.', 'estado', id);
+    if (b.kind !== 'rotas') throw new BatchError('Só envios de rotas podem ser aplicados pelo painel.', 'tipo', id);
     const [errs] = await tx<Row[]>`select count(*) as n from import_issues where batch_id = ${id} and severity = 'erro'`;
-    if (Number(errs!.n) > 0) throw new BatchError('O envio tem erros que impedem a aplicação.', id);
+    if (Number(errs!.n) > 0) throw new BatchError('O envio tem erros que impedem a aplicação.', 'erros', id);
     const [f] = await tx<Row[]>`select content from import_files where batch_id = ${id}`;
-    if (!f) throw new BatchError('O arquivo deste envio não está mais guardado. Envie de novo.', id);
+    if (!f) throw new BatchError('O arquivo deste envio não está mais guardado. Envie de novo.', 'arquivo', id);
 
     const { kmls } = unpackUpload(b.original_filename, f.content);
     const { routes } = parseRoutesKml(kmls.map((k) => k.xml));
@@ -182,14 +184,28 @@ export async function applyBatch(sql: Sql, id: string, actorId: string | null): 
 
 /** Apaga um envio que ainda não foi aplicado (e o arquivo guardado dele). */
 export async function discardBatch(sql: Sql, id: string, actorId: string | null): Promise<void> {
-  if (!isUuid(id)) throw new BatchError('Envio não encontrado.');
+  if (!isUuid(id)) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
   await sql.begin(async (tx) => {
     const [b] = await tx<Row[]>`select status from import_batches where id = ${id} for update`;
-    if (!b) throw new BatchError('Envio não encontrado.');
+    if (!b) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
     if (!['enviado', 'conferido', 'falhou'].includes(b.status)) {
-      throw new BatchError('Só um envio que ainda não foi aplicado pode ser descartado.', id);
+      throw new BatchError('Só um envio que ainda não foi aplicado pode ser descartado.', 'estado', id);
     }
     await tx`delete from import_batches where id = ${id}`;
     await tx`insert into audit_log (actor_id, action, entity, entity_id) values (${actorId}, 'importacao.descartar', 'import_batches', ${id})`;
   });
 }
+
+/** Arquivar tira as versões do envio de circulação e volta as anteriores; restaurar desfaz. Nada é apagado. */
+async function archiveOrRestore(sql: Sql, id: string, actorId: string | null, fn: 'hob_archive_batch' | 'hob_restore_batch'): Promise<void> {
+  if (!isUuid(id)) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
+  try {
+    await sql`select ${sql(fn)}(${id}, ${actorId})`;
+  } catch (e) {
+    // as funções do banco recusam estado errado com texto em português ("só lote aplicado pode ser arquivado…")
+    if ((e as { code?: string }).code === 'P0001') throw new BatchError((e as Error).message, 'estado', id);
+    throw e;
+  }
+}
+export const archiveBatch = (sql: Sql, id: string, actorId: string | null) => archiveOrRestore(sql, id, actorId, 'hob_archive_batch');
+export const restoreBatch = (sql: Sql, id: string, actorId: string | null) => archiveOrRestore(sql, id, actorId, 'hob_restore_batch');

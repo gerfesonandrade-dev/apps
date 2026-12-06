@@ -7,7 +7,7 @@ Commits: terminar com `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Bot do Telegram + painel para consultar produtores e rotas (KML) numa operação de coleta de leite (centro 5055). Nome novo: ROTAS HOB (antes GS SIS). A TLC se chama **SmartQuestion** em textos, relatórios e telas (API e comandos não mudam).
 
 ## Onde está cada coisa
-- `rotas-hob/` app Next.js 16 + grammY + Postgres (Supabase em produção). README, `.env.example`, tests (107, 27 só rodam com `TEST_DATABASE_URL`).
+- `rotas-hob/` app Next.js 16 + grammY + Postgres (Supabase em produção). README, `.env.example`, tests (173, 51 só rodam com `TEST_DATABASE_URL`).
 - `replica/` architecture, backend, build-log, features.csv, design (tokens, components.md), clone-screens.
 - `gssis/atualizacao-1.24.53/` patch, teste PHP e LEIAME da atualização do GS SIS (sem os arquivos completos).
 - Painel: login pelo bot (`/painel` gera link de 5 min, uso único, cookie de 8 h). Início = operação do dia com dados reais do SmartQuestion (cache 60 s). Conversa com o SmartQuestion só para admin, só leitura (lista fechada de comandos).
@@ -28,7 +28,7 @@ Nunca commitar nomes ou códigos reais de produtores, nem nomes de motoristas. D
 ## Pendências (ordem sugerida)
 1. Parte 3: treinar a macro da extensão (motivo de PC/NC, litros, nome do motorista). A extensão não guarda token: envia ao servidor.
 2. Redesenhar lista e ficha de produtores com mais cuidado (hoje só no estilo novo).
-3. Importador de rotas (M2) e interface de importação (M3); páginas Rotas, Mapa, Envios, Usuários, Auditoria ainda são esqueleto.
+3. Importador de rotas e telas Enviar/Envios/Rotas: **feitos** (ver build-log). Falta rodar o KML real de rotas e confirmar o formato; comando `rota` do bot, Mapa, Usuários, Auditoria e importar produtores pelo painel seguem pendentes.
 4. Configurar o Supabase real e rodar os testes de RLS lá (hoje usa um stub local); texto da política de privacidade; `/replica-test`.
 5. Aberto: reescrever o histórico git de dois nomes reais de produtores enviados em commits antigos (exige force-push, só com autorização do usuário).
 
