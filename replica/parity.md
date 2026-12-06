@@ -1,6 +1,6 @@
-## Parity: 89.8 / 100
+## Parity: 91.0 / 100
 
-features 89.8  (63 counted, must-haves 36 of 41 done)
+features 91.0  (63 counted, must-haves 36 of 41 done)
 
 Not shippable yet: 5 must-have features are not done.
 
@@ -8,10 +8,10 @@ Not shippable yet: 5 must-have features are not done.
 - plataforma                    30.0  (2 features)
 - dados                         83.3  (12 features)
 - privacidade                   83.3  (3 features)
-- busca                         92.7  (15 features)
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
 - acesso                        96.8  (12 features)
+- busca                         97.6  (15 features)
 
 ## Missing, in build order
 - [must] dados: Aceitar o export combinado do SmartQuestion (várias rotas num KML), partial
@@ -19,7 +19,6 @@ Not shippable yet: 5 must-have features are not done.
 - [must] painel: Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota), partial
 - [must] plataforma: Testes de referência do importador com os KML reais, partial
 - [must] privacidade: Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor), partial
-- [should] busca: Buscar ponto de apoio (laticínio, lavador, balsa), no
 - [should] plataforma: Registro de erros e alerta de falha na importação, no
 - [should] rotas: Abrir a rota inteira no mapa (link com as paradas), partial
 - [could] acesso: Limitar o usuário a sub-regiões (adiado para depois da v1), no
@@ -53,6 +52,6 @@ Nenhum S1 ou S2 aberto (BUG-006, S1, foi corrigido).
 
 1. Rodar o importador com os KML reais e ajustar o que o formato real mostrar (fecha F-031, F-036, F-057).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
-3. Buscar ponto de apoio (F-052).
-4. Registro de erros e alerta de falha na importação (F-055).
+3. Registro de erros e alerta de falha na importação (F-055).
+4. Aviso ao admin quando os dados passam de N dias sem atualização (F-040).
 5. Registro de erros e alerta de falha de importação (F-055).

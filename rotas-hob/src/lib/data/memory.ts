@@ -2,9 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { wrapRouteKml } from '../kml/routes';
 import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
 import { diff } from './settings-diff';
+import { supportTokens } from './support';
 import type {
   AppUser, AuditEntry, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
-  MapPoint, Role, RouteDetail, RouteInput, RouteSummary, RouteVersionView, SearchResult, Stats, UserStatus,
+  MapPoint, Role, RouteDetail, RouteInput, RouteSummary, RouteVersionView, SearchResult, Stats, SupportPointView, UserStatus,
 } from './types';
 
 /** Texto de busca: minúsculo, sem acento, espaços colapsados (mesma regra do hob_norm do SQL). */
@@ -182,6 +183,25 @@ export class MemoryData implements DataLayer {
     return [...(this.routes.get(p.code) ?? [])]
       .map((r) => (idOf.has(r.label) ? { ...r, routeId: idOf.get(r.label)! } : { ...r }))
       .sort((a, b) => a.label.localeCompare(b.label) || a.seq - b.seq);
+  }
+  async searchSupportPoints(query: string, opts: { limit?: number; offset?: number } = {}): Promise<{ items: SupportPointView[]; total: number }> {
+    const tokens = supportTokens(query);
+    if (!tokens.length) return { items: [], total: 0 };
+    const limit = Math.min(Math.max(opts.limit ?? 10, 1), 50);
+    const offset = Math.max(opts.offset ?? 0, 0);
+    // na memória os apoios vêm das paradas das rotas carregadas
+    const byKey = new Map<string, SupportPointView>();
+    for (const { detail } of this.routeStore.values()) {
+      for (const s of detail.stops) {
+        if (s.kind !== 'apoio' || !s.coord) continue;
+        const k = `${s.name}|${s.coord.lat}|${s.coord.lon}`;
+        if (!byKey.has(k)) byKey.set(k, { id: `s-${byKey.size + 1}`, ...(s.code ? { code: s.code } : {}), name: s.name, kind: s.supportKind ?? 'apoio', lat: s.coord.lat, lon: s.coord.lon, valid: s.coord.valid });
+      }
+    }
+    const hits = [...byKey.values()]
+      .filter((p) => { const hay = norm(`${p.code ?? ''} ${p.name} ${p.kind}`); return tokens.every((t) => hay.includes(t)); })
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return { total: hits.length, items: hits.slice(offset, offset + limit).map((p) => ({ ...p })) };
   }
   async stats(): Promise<Stats> {
     const all = [...this.producers.values()].filter((p) => p.active);

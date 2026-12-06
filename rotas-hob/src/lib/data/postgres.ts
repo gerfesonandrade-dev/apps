@@ -3,11 +3,12 @@ import type postgres from 'postgres';
 import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
 import { diff } from './settings-diff';
 import { scrubPendingRoutes } from '../import/erase';
+import { supportTokens } from './support';
 import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
   AppUser, AuditEntry, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
-  MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, RouteVersionView, SearchResult, Stats, SupportKind, UserStatus,
+  MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, RouteVersionView, SearchResult, Stats, SupportKind, SupportPointView, UserStatus,
 } from './types';
 
 type Sql = postgres.Sql;
@@ -127,6 +128,30 @@ export class PostgresData implements DataLayer {
     const rows = await this.sql<Row[]>`
       select route_id, route_label, seq from v_producer_routes where producer_id = ${id} order by route_label, seq`;
     return rows.map((r) => ({ label: r.route_label, seq: Number(r.seq), routeId: r.route_id as string }));
+  }
+
+  async searchSupportPoints(query: string, opts: { limit?: number; offset?: number } = {}): Promise<{ items: SupportPointView[]; total: number }> {
+    const tokens = supportTokens(query);
+    if (!tokens.length) return { items: [], total: 0 };
+    const limit = Math.min(Math.max(opts.limit ?? 10, 1), 50);
+    const offset = Math.max(opts.offset ?? 0, 0);
+    const rows = await this.sql<Row[]>`
+      select id, code, name, kind, lat::float8 as lat, lon::float8 as lon, is_valid, count(*) over () as total
+      from support_points
+      where active and not exists (
+        select 1 from jsonb_array_elements_text(${this.sql.json(tokens as never)}) t
+        where (search_text || ' ' || kind) not like '%' || hob_like_escape(t) || '%')
+      order by name, id limit ${limit} offset ${offset}`;
+    const view = (r: Row): SupportPointView => ({ id: r.id, ...(r.code ? { code: r.code } : {}), name: r.name, kind: r.kind, lat: r.lat, lon: r.lon, valid: r.is_valid });
+    if (rows.length) return { total: Number(rows[0]!.total), items: rows.map(view) };
+    if (offset > 0) {
+      const [c] = await this.sql<Row[]>`
+        select count(*) as n from support_points where active and not exists (
+          select 1 from jsonb_array_elements_text(${this.sql.json(tokens as never)}) t
+          where (search_text || ' ' || kind) not like '%' || hob_like_escape(t) || '%')`;
+      return { total: Number(c!.n), items: [] };
+    }
+    return { total: 0, items: [] };
   }
 
   // ---- rotas (sempre a versão vigente)

@@ -50,7 +50,7 @@ F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria,y
 F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,no,marco M3 a M5
 F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria,yes,"CPF nunca é lido; apagar pela ficha (admin, confirma o código) remove cadastro, KML guardado, trajeto, paradas, conferências e buscas; código em lista de bloqueio"
 F-051,dados,Comparar o lote com o que está vigente (novos / alterados / ausentes) antes de aplicar,must,S04,F06,melhoria,yes,novos / alterados / ausentes antes de aplicar
-F-052,busca,"Buscar ponto de apoio (laticínio, lavador, balsa)",should,B03,F03,melhoria,no,ainda não
+F-052,busca,"Buscar ponto de apoio (laticínio, lavador, balsa)",should,B03,F03,melhoria,yes,"""apoio balsa"", ""/apoio lavador"", ""apoio laticínios"" (tipo, nome ou código; todas as palavras); botões Mapa e Como chegar; apoio sem coordenada válida é avisado"
 F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,melhoria,partial,"botão ""Ver no mapa"" na rota (painel); falta o link com as paradas para o bot"
 F-054,acesso,Limite de buscas por usuário,should,B03,F02,melhoria,yes,30 buscas por minuto por usuário (configurável)
 F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria,no,ainda não

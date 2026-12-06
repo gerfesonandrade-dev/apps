@@ -316,6 +316,24 @@ describe.each(targets)('contrato da camada de dados, rotas: %s', (_n, make) => {
       // cada rota traz o id para o link do painel
       for (const r of await data.getProducerRoutes(maria.id)) expect((await data.getRoute(r.routeId!))?.label).toBe(r.label);
     });
+    it('busca ponto de apoio por tipo, nome e código; todas as palavras precisam bater', async () => {
+      const names = async (q: string) => (await data.searchSupportPoints(q)).items.map((p) => p.name);
+      expect(await names('balsa')).toEqual(['BALSA TESTE']);
+      expect(await names('Laticínios')).toEqual(['LATICINIO TESTE']);
+      expect(await names('lat-tst')).toEqual(['LATICINIO TESTE']);
+      expect((await data.searchSupportPoints('lavador')).items[0]).toMatchObject({ kind: 'lavador', valid: true });
+      expect(await names('balsa laticinio')).toEqual([]);
+      for (const q of ['', ' ', 'xyz', "%' or 1=1 --", '_', '\\']) expect((await data.searchSupportPoints(q)).total, q).toBe(0);
+      expect((await data.searchSupportPoints('balsa')).items[0]).toMatchObject({ kind: 'balsa', valid: false });
+    });
+    it('busca de apoio pagina e o total fica certo além do fim', async () => {
+      const all = await data.searchSupportPoints('teste');
+      expect(all.total).toBe(2); // LATICINIO TESTE e BALSA TESTE
+      const p2 = await data.searchSupportPoints('teste', { limit: 1, offset: 1 });
+      expect(p2.items).toHaveLength(1);
+      expect(p2.total).toBe(all.total);
+      expect(await data.searchSupportPoints('teste', { limit: 1, offset: 99 })).toEqual({ items: [], total: all.total });
+    });
     it('o download traz o trecho da rota dentro de um KML válido', async () => {
       const r = (await data.listRoutes({ q: '55903' })).items[0]!;
       const kml = (await data.getRouteKml(r.id))!;

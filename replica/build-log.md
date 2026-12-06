@@ -196,3 +196,7 @@ A ficha do produtor no painel ganhou a linha **Rotas**: cada rota vigente em que
 ## Aprovar e Recusar pelo bot (2026-12-06)
 
 O aviso de novo pedido de acesso agora traz os botões **Aprovar** e **Recusar** (o comando `/autorizar ID` continua no texto). Cada administrador recebe botões com token próprio (3 dias). O clique usa `changeUser`, a mesma regra e a mesma auditoria do painel; Aprovar avisa a pessoa; Recusar deixa o pedido como revogado. Só decide pedido pendente: quem já foi tratado por outro administrador, no painel ou por comando não é alterado, e os botões somem. Cinco testes novos no bot (botões no aviso, aprovar, recusar, clicar de novo, token de outra pessoa). 243 testes, tsc.
+
+## Buscar ponto de apoio no bot (2026-12-06)
+
+Novo: `apoio balsa`, `/apoio lavador`, `apoio laticínios`. A busca acha por tipo, nome ou código (acento e plural não importam; todas as palavras precisam bater). Um resultado abre direto com **Mapa** e **Como chegar**; vários viram lista de botões (até o tamanho de página das Configurações, com aviso de quantos há). Apoio com coordenada fora da faixa aparece com o aviso e sem mapa. A busca conta no limite por minuto e fica no `search_log` como "apoio …" (mesma retenção de 90 dias). Dado: `searchSupportPoints` nas duas camadas (Postgres sobre `support_points`; memória a partir das rotas carregadas), contrato testado nas duas, mais 5 testes no bot. 252 testes, tsc.

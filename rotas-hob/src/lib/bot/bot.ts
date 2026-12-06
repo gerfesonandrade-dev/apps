@@ -3,9 +3,10 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AppUser, DataLayer, PinState, Producer, RouteDetail } from '../data/types';
 import { changeUser } from '../admin/users';
 import {
-  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, routeStopsMessages, routeSummary, validLocations,
+  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, routeStopsMessages, routeSummary, supportText, validLocations,
 } from './format';
 import { M } from './messages';
+import type { SupportPointView } from '../data/types';
 import { hashPin, PIN_RE, verifyPin } from './pin';
 
 export interface BotConfig {
@@ -469,6 +470,45 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     await reply(ctx, M.found(res.total, esc(trimmed)), kb);
   }
 
+  // ---- pontos de apoio: "apoio balsa", "/apoio lavador"
+  async function sendSupport(ctx: Context, user: AppUser, p: SupportPointView): Promise<void> {
+    const kb = new InlineKeyboard();
+    if (p.valid) {
+      const token = await data.createCallbackToken({ userId: user.id, action: 'apoio_mapa', payload: { lat: p.lat, lon: p.lon }, expiresAt: now() + 3_600_000 });
+      kb.text('Mapa', `t:${token}`).url('Como chegar', directionsUrl({ lat: p.lat, lon: p.lon, valid: true }));
+    }
+    await reply(ctx, supportText(p), kb);
+  }
+
+  async function runSupport(ctx: Context, user: AppUser, text: string): Promise<void> {
+    const recent = await data.countRecentSearches(user.id, now() - 60_000);
+    if (recent >= perMinute) {
+      await reply(ctx, M.tooMany);
+      return;
+    }
+    const q = text.replace(/^\/?apoio\b(@\w+)?/i, '').trim();
+    if (q.replace(/\s/g, '').length < 2) {
+      await reply(ctx, M.supportUsage);
+      return;
+    }
+    const res = await data.searchSupportPoints(q, { limit: pageSize });
+    await data.logSearch(user.id, `apoio ${q}`, res.total);
+    if (res.total === 0) {
+      await reply(ctx, M.supportNone(esc(q)));
+      return;
+    }
+    if (res.total === 1 && res.items[0]) {
+      await sendSupport(ctx, user, res.items[0]);
+      return;
+    }
+    const kb = new InlineKeyboard();
+    for (const it of res.items) {
+      const token = await data.createCallbackToken({ userId: user.id, action: 'apoio', payload: { p: it }, expiresAt: now() + 3_600_000 });
+      kb.text(`${it.name}`.slice(0, 40), `t:${token}`).row();
+    }
+    await reply(ctx, M.supportFound(res.total, res.items.length, esc(q)), kb);
+  }
+
   // ---- rotas: "rota 55001", "rota 55106 R"
   async function sendRoute(ctx: Context, user: AppUser, route: RouteDetail): Promise<void> {
     const mk = (action: string) =>
@@ -513,6 +553,11 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     await reply(ctx, M.routeMany(esc(code)), kb);
   }
 
+  bot.command('apoio', async (ctx) => {
+    const g = await gate(ctx, { treatTextAsPin: false });
+    if (g.ok) await runSupport(ctx, g.user, `apoio ${ctx.match}`);
+  });
+
   bot.on('message:text', async (ctx) => {
     const text = ctx.message.text.trim();
     if (text.startsWith('/')) return; // comando que não existe: ignora
@@ -520,6 +565,10 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     if (!g.ok) return;
     if (/^rota\b/i.test(text)) {
       await runRoute(ctx, g.user, text);
+      return;
+    }
+    if (/^apoio\b/i.test(text)) {
+      await runSupport(ctx, g.user, text);
       return;
     }
     await runSearch(ctx, g.user, text, 0);
@@ -594,6 +643,12 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     } else if (t.action === 'rota_paradas') {
       const r = await data.getRoute(String(p.id));
       if (r) for (const chunk of routeStopsMessages(r)) await reply(ctx, chunk);
+    } else if (t.action === 'apoio') {
+      const q = p.p as SupportPointView | undefined;
+      if (q && typeof q.name === 'string') await sendSupport(ctx, g.user, q);
+    } else if (t.action === 'apoio_mapa') {
+      const lat = Number(p.lat), lon = Number(p.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) await ctx.replyWithLocation(lat, lon);
     } else if (t.action === 'acesso_aprovar' || t.action === 'acesso_recusar') {
       await handleAccessRequest(ctx, g.user, String(p.target), t.action === 'acesso_aprovar');
     } else if (t.action === 'rota_kml') {

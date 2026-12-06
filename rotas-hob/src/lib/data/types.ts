@@ -198,6 +198,18 @@ export interface SearchResult {
   total: number;
 }
 
+/** Ponto de apoio (laticínio, lavador, balsa...) como o bot mostra. */
+export interface SupportPointView {
+  id: string;
+  code?: string;
+  name: string;
+  kind: SupportKind;
+  lat: number;
+  lon: number;
+  /** coordenada dentro da faixa; sem ela não há mapa */
+  valid: boolean;
+}
+
 export interface CallbackToken {
   token: string;
   userId: string;
@@ -219,6 +231,8 @@ export interface DataLayer {
   listProducers(opts?: { limit?: number; offset?: number }): Promise<SearchResult>;
   getProducer(id: string): Promise<Producer | null>;
   getProducerRoutes(id: string): Promise<ProducerRoute[]>;
+  /** pontos de apoio por nome, código ou tipo; todas as palavras precisam bater */
+  searchSupportPoints(query: string, opts?: { limit?: number; offset?: number }): Promise<{ items: SupportPointView[]; total: number }>;
   stats(): Promise<Stats>;
 
   // rotas (versão vigente de cada uma)

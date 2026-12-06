@@ -1,4 +1,5 @@
-import type { Coord, Producer, RouteDetail, SupportKind } from '../data/types';
+import type { Coord, Producer, RouteDetail, SupportKind, SupportPointView } from '../data/types';
+import { SUPPORT_KIND_LABEL } from '../data/support';
 
 const NBSP = ' ';
 const TZ = 'America/Sao_Paulo';
@@ -108,6 +109,11 @@ export function truncate(t: string, max: number): string {
 export const buttonLabel = (code: string, name: string) => truncate(`${code} · ${name}`, 32);
 
 /** Link de navegação do Google Maps. Sem chave, sem custo. */
+export function supportText(p: SupportPointView): string {
+  const head = `<b>${esc(p.name)}</b>\n${SUPPORT_KIND_LABEL[p.kind]}${p.code ? ` · <code>${esc(p.code)}</code>` : ''}`;
+  return p.valid ? head : `${head}\nSem coordenada válida no arquivo: não dá para abrir o mapa.`;
+}
+
 export function directionsUrl(c: Coord): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`;
 }

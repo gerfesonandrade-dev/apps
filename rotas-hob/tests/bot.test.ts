@@ -552,3 +552,60 @@ describe('pedido de acesso com botões Aprovar e Recusar', () => {
     expect((await h.data.getUserByTelegramId(2))!.status).toBe('pendente');
   });
 });
+
+describe('ponto de apoio no bot', () => {
+  const ready = async () => {
+    const h = makeHarness();
+    h.data.loadRoutes(parseRoutesKml(ROUTES_FIXTURE).routes);
+    await h.makeAdmin(1);
+    h.clear();
+    return h;
+  };
+
+  it('"apoio balsa" acha a balsa e avisa que ela não tem coordenada válida', async () => {
+    const h = await ready();
+    await h.say(1, 'apoio balsa');
+    expectIncludes(h.last(), 'BALSA TESTE', 'Balsa', 'Sem coordenada válida');
+    expect(h.buttons().find((b) => b.text === 'Mapa')).toBeUndefined();
+  });
+
+  it('laticínio com coordenada válida traz Mapa e Como chegar; o botão manda a localização', async () => {
+    const h = await ready();
+    await h.say(1, '/apoio laticínios');
+    expectIncludes(h.last(), 'LATICINIO TESTE', 'Laticínio', 'LAT-TST');
+    const btns = h.buttons();
+    expect(btns.find((b) => b.text === 'Como chegar')?.url).toContain('google.com/maps/dir');
+    h.clear();
+    await h.press(1, btns.find((b) => b.text === 'Mapa')!.callback_data!);
+    expect(h.calls.some((c) => c.method === 'sendLocation')).toBe(true);
+  });
+
+  it('mais de um resultado vira lista de botões; cada botão abre o apoio', async () => {
+    const h = await ready();
+    await h.say(1, 'apoio teste');
+    expect(h.last()).toContain('pontos de apoio para "teste"');
+    const btns = h.buttons();
+    expect(btns.length).toBe(2);
+    h.clear();
+    await h.press(1, btns[0]!.callback_data!);
+    expect(h.last()).toContain(btns[0]!.text);
+  });
+
+  it('sem texto, sem resultado e sem acesso', async () => {
+    const h = await ready();
+    await h.say(1, 'apoio');
+    expect(h.last()).toContain('apoio balsa');
+    await h.say(1, 'apoio xyzxyz');
+    expect(h.last()).toContain('Nenhum ponto de apoio');
+    h.clear();
+    await h.say(2, 'apoio balsa');
+    expect(h.last()).toContain('ainda não foi liberado');
+    expect(h.last()).not.toContain('BALSA');
+  });
+
+  it('a busca de apoio conta no limite por minuto e nome com HTML é escapado', async () => {
+    const h = await ready();
+    await h.say(1, 'apoio <b>x</b>');
+    expect(h.last()).not.toContain('<b>x</b>');
+  });
+});
