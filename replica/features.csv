@@ -1,0 +1,51 @@
+id,area,feature,priority,screens,flow,origem
+F-001,acesso,Ativar o primeiro administrador (código de uso único em variável de ambiente),must,B01,F01,paridade
+F-002,acesso,Pedir PIN no primeiro acesso e confirmar,must,B02,F02,paridade
+F-003,acesso,Apagar a mensagem com o PIN após receber,must,B02,F02,paridade
+F-004,acesso,Sessão de PIN de 30 min com renovação por uso; /sair encerra,must,B02,F02,paridade
+F-005,acesso,Bloqueio de 15 min após 5 PINs errados,must,B02,F02,paridade
+F-006,acesso,Trocar o PIN (/pin),must,B02,F02,paridade
+F-007,acesso,Quem não está autorizado não consulta nada (botões antigos e downloads também),must,B01,F02,paridade
+F-008,acesso,Autorizar e revogar usuário por ID (/autorizar /revogar /usuarios /meuid),must,B08,F05,paridade
+F-009,acesso,Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual),should,B08,F05,melhoria
+F-010,acesso,Perfis admin / operador / consulta,should,S06,F05,melhoria
+F-011,busca,Buscar produtor por código completo,must,B03,F03,paridade
+F-012,busca,Buscar produtor por código curto,must,B03,F03,paridade
+F-013,busca,Buscar produtor por nome sem diferenciar acento,must,B03,F03,paridade
+F-014,busca,Mensagem clara quando não há resultado,must,B03,F03,paridade
+F-015,busca,Resultados paginados com botões presos ao usuário,must,B04,F03,paridade
+F-016,busca,Ficha do produtor (região, supervisor, tanque, volume médio, último atendimento),must,B05,F03,paridade
+F-017,busca,Mostrar a data dos dados (idade do arquivo-fonte) em toda ficha,must,B05,F03,melhoria
+F-018,busca,Abrir mapa do produtor,must,B05,F03,paridade
+F-019,busca,Como chegar (link de navegação),must,B07,F03,paridade
+F-020,busca,Baixar KML individual com um único Placemark,must,B05,F03,paridade
+F-021,busca,Produtor com várias coordenadas: listar todas sem escolher,must,B05,F03,paridade
+F-022,busca,Ignorar coordenadas inválidas no mapa e na busca,must,B05,F03,paridade
+F-023,busca,Em quais rotas o produtor está (e em que posição),should,B05,F03,melhoria
+F-024,busca,Produtores perto de mim (mensagem de localização),could,B09,F03,melhoria
+F-025,rotas,Consultar rota por código (rota 55001),must,B06,F04,paridade
+F-026,rotas,Consultar rota com sufixo (rota 55106 R),must,B06,F04,paridade
+F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade
+F-028,rotas,Baixar KML completo da rota com os bytes originais,must,B06,F04,paridade
+F-029,rotas,Distância e data de planejamento da rota,should,B06,F04,melhoria
+F-030,rotas,Rota no mapa com trajeto e paradas (painel),should,S10,F04,melhoria
+F-031,dados,Enviar ZIP ou KML e conferir sem aplicar,must,S03,F06,paridade
+F-032,dados,Relatório da conferência com contagens e avisos,must,S04,F06,paridade
+F-033,dados,Aplicar o envio e a busca já enxerga (sem espera de 5 min),must,S05,F06,paridade
+F-034,dados,Arquivar e restaurar envios,must,S05,F07,paridade
+F-035,dados,Arquivos ausentes de um novo envio são preservados,must,S05,F06,paridade
+F-036,dados,Aceitar o export combinado do SmartQuestion (várias rotas num KML),must,S03,F06,melhoria
+F-037,dados,Aceitar KMZ,should,S03,F06,paridade
+F-038,dados,Rejeitar XML com entidades externas e ZIP malicioso,must,S03,F06,paridade
+F-039,dados,Histórico de versões de cada rota,should,S05,F07,melhoria
+F-040,dados,Aviso ao admin quando os dados passam de N dias sem atualização,could,S02,F06,melhoria
+F-041,painel,Login do painel com e-mail e senha,must,S01,F01,paridade
+F-042,painel,Bloqueio após tentativas erradas e sessão segura,must,S01,F01,paridade
+F-043,painel,Tela de usuários (autorizar, revogar, perfil, resetar PIN),must,S06,F05,paridade
+F-044,painel,Lista e ficha de produtores e rotas no painel,should,"S07;S08;S09",F03,melhoria
+F-045,painel,Comando /painel envia o link só para o administrador,should,B08,F01,paridade
+F-046,painel,Trilha de auditoria (quem autorizou, aplicou, apagou),should,S12,F05,melhoria
+F-047,painel,Configurações (tempo do PIN, página da busca),could,S13,F02,melhoria
+F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria
+F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria
+F-050,privacidade,Não importar CPF; apagar ou anonimizar um produtor a pedido (LGPD),must,S07,F06,melhoria
