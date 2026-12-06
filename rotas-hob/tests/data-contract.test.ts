@@ -206,6 +206,18 @@ describe.each(targets)('contrato da camada de dados: %s', (_n, make) => {
     expect(g.items[2]?.meta).toEqual({ n: 1 });
     expect((await data.listAudit({ prefix: 'zzaud', limit: 1, offset: 2 })).items[0]?.action).toBe('zzaud.primeiro');
   });
+  it('configurações: grava, lê, ignora o inválido e audita a mudança', async () => {
+    const u = await data.createUser({ telegramId: 7_500_000_003, displayName: 'G3', role: 'admin', status: 'ativo' });
+    await data.saveSettings(u.id, { 'busca.pagina': 11, 'pin.erros_max': 999 as never });
+    const s = await data.getSettings();
+    expect(s['busca.pagina']).toBe(11);
+    expect(s['pin.erros_max']).not.toBe(999);
+    await data.saveSettings(u.id, { 'busca.pagina': 8 }); // volta ao padrão
+    expect((await data.getSettings())['busca.pagina']).toBe(8);
+    const a = await data.listAudit({ prefix: 'config', limit: 2 });
+    expect(a.items[0]?.action).toBe('config.salvar');
+    expect(a.items[1]?.meta).toMatchObject({ 'busca.pagina': expect.stringContaining('→ 11') });
+  });
   it('endPanelSessions derruba todas as sessões do usuário', async () => {
     const u = await data.createUser({ telegramId: 7_500_000_002, displayName: 'G2', role: 'consulta', status: 'ativo' });
     const s1 = await data.createPanelSession(u.id, 60_000);

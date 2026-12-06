@@ -1,6 +1,7 @@
 // Contrato da camada de dados. O bot e o painel só enxergam isto. A implementação em
 // memória (memory.ts) serve ao M0 e aos testes; o /replica-backend troca por Postgres sem
 // mexer em tela nem em handler.
+import type { Settings } from '../settings';
 
 export interface Coord {
   lat: number;
@@ -240,6 +241,10 @@ export interface DataLayer {
   /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo. */
   cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number }>;
 
+  /** ajustes salvos (só os que passam na validação); o que falta usa o padrão do bot. */
+  getSettings(): Promise<Settings>;
+  /** grava os ajustes e registra na auditoria, tudo ou nada. */
+  saveSettings(actorId: string, values: Settings): Promise<void>;
   /** encerra todas as sessões do painel de um usuário (revogação, PIN zerado). */
   endPanelSessions(userId: string): Promise<void>;
 

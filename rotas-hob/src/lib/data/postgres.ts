@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
+import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
+import { diff } from './settings-diff';
 import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
@@ -368,6 +370,43 @@ export class PostgresData implements DataLayer {
   }
 
   // ---- auditoria
+  async getSettings(): Promise<Settings> {
+    const rows = await this.sql<Row[]>`select key, value from app_settings`;
+    const out: Settings = {};
+    for (const r of rows) {
+      const k = SETTING_KEYS.find((x) => x === r.key);
+      if (!k) continue;
+      const v = sanitizeSetting(k, r.value);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  async saveSettings(actorId: string, values: Settings): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const rows = await tx<Row[]>`select key, value from app_settings for update`;
+      const before: Settings = {};
+      for (const r of rows) {
+        const k = SETTING_KEYS.find((x) => x === r.key);
+        const v = k ? sanitizeSetting(k, r.value) : undefined;
+        if (k && v !== undefined) before[k] = v;
+      }
+      const after: Settings = { ...before };
+      for (const k of SETTING_KEYS) {
+        const v = sanitizeSetting(k, values[k]);
+        if (v === undefined) continue;
+        after[k] = v;
+        await tx`
+          insert into app_settings (key, value, updated_by, updated_at) values (${k}, ${tx.json(v)}, ${actorId}, now())
+          on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
+      }
+      const changes = diff(before, after);
+      if (Object.keys(changes).length) {
+        await tx`
+          insert into audit_log (actor_id, action, entity, meta)
+          values (${actorId}, 'config.salvar', 'app_settings', ${tx.json(changes)})`;
+      }
+    });
+  }
   async endPanelSessions(userId: string): Promise<void> {
     await this.sql`delete from panel_sessions where user_id = ${userId}`;
   }

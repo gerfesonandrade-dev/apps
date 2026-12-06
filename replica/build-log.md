@@ -28,7 +28,7 @@ Dados reais nunca entram no repositório.
 | S10 | Rota no mapa | feito | trajeto, paradas numeradas e aviso de paradas fora do mapa |
 | S11 | Mapa geral | feito | pontos de produtores e rota destacada à escolha |
 | S12 | Auditoria | feito | lista paginada, filtro por grupo, nome de quem fez |
-| S13 | Configurações | parcial | em construção (M5) |
+| S13 | Configurações | feito | 5 ajustes com faixa e padrão; valem no bot na próxima mensagem |
 
 **Telas:** 3 feitas (S02, S07 lista, S07 ficha) e 11 em esqueleto, de 14 rotas de página.
 **Funcionalidades essenciais (must):** 20 feitas, 3 parciais, 15 pendentes, de 38.
@@ -141,3 +141,9 @@ Verificação: testes de contrato, typecheck, build, axe 0 violações nas telas
 Dois defeitos achados no caminho e corrigidos: a camada de memória devolvia o próprio objeto do usuário (uma mudança alterava quem já tinha lido o dado antes; o Postgres não tinha esse problema) e o `Button` de tamanho `sm` virava 64px de altura, porque nesta escala `min-h-8` vale `--space-8`. Também corrigi a linha F-046/F-048 do features.csv, que o commit dos mapas tinha trocado de lugar.
 
 Verificação: 200 testes com banco (regras, leitura da auditoria nas duas camadas, bot), typecheck, build, axe 0 violações e sem rolagem horizontal em 1280 e 390 px, e fluxo real contra Postgres: autorizar, mudar perfil, zerar PIN, revogar, e a trilha mostrando cada passo. Ainda não registra na auditoria: troca de PIN pelo bot e saída do painel.
+
+## Configurações (2026-12-06)
+
+`/config` (S13, só administrador) edita cinco ajustes guardados em `app_settings`: sessão do PIN (padrão 30 min), erros antes do bloqueio (5), tempo de bloqueio (15 min), resultados por página (8) e buscas por minuto por pessoa (30). Cada um tem faixa (ex.: página de 3 a 20); o servidor valida tudo e, se um campo falhar, **nada é salvo** (sem corrigir em silêncio). O bot lê os ajustes a cada mensagem (uma consulta pequena), então a mudança vale na hora, sem reiniciar. Sem ajuste salvo vale o padrão. A auditoria registra só o que mudou de fato (`busca.pagina: 8 → 12`); salvar sem mudança não registra. Ficam de fora, de propósito: sessão do painel (8 h) e prazo do link (5 min). A chave `dados.reindexar_min` do seed não é usada e não aparece.
+
+Verificação: 215 testes com banco, typecheck, build, axe 0 violações (1280 e 390 px), e fluxo real no Postgres: salvar, valor inválido (nada salvo, mensagem com o campo) e a auditoria.

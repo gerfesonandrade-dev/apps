@@ -39,11 +39,12 @@ function safeEqual(a: string, b: string): boolean {
 
 export function createBot({ token, data, config, botInfo }: Opts): Bot {
   const now = config.now ?? Date.now;
-  const sessionMs = (config.sessionMinutes ?? 30) * 60_000;
-  const maxFailures = config.maxFailures ?? 5;
-  const lockMs = (config.lockMinutes ?? 15) * 60_000;
-  const perMinute = config.searchesPerMinute ?? 30;
-  const pageSize = config.pageSize ?? 8;
+  // Valores do painel (Configurações) valem sobre os do código; sem ajuste salvo, vale o padrão.
+  let sessionMs = (config.sessionMinutes ?? 30) * 60_000;
+  let maxFailures = config.maxFailures ?? 5;
+  let lockMs = (config.lockMinutes ?? 15) * 60_000;
+  let perMinute = config.searchesPerMinute ?? 30;
+  let pageSize = config.pageSize ?? 8;
 
   const bot = new Bot(token, botInfo ? { botInfo } : undefined);
 
@@ -53,6 +54,17 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     if (!(await data.claimUpdate(id))) return;
     await next();
     await data.finishUpdate(id);
+  });
+
+  // ---- ajustes do painel, lidos a cada update (uma consulta pequena)
+  bot.use(async (_ctx, next) => {
+    const s = await data.getSettings();
+    sessionMs = (s['pin.inatividade_min'] ?? config.sessionMinutes ?? 30) * 60_000;
+    maxFailures = s['pin.erros_max'] ?? config.maxFailures ?? 5;
+    lockMs = (s['pin.bloqueio_min'] ?? config.lockMinutes ?? 15) * 60_000;
+    pageSize = s['busca.pagina'] ?? config.pageSize ?? 8;
+    perMinute = s['busca.por_minuto'] ?? config.searchesPerMinute ?? 30;
+    await next();
   });
 
   // ---- só conversa privada

@@ -45,7 +45,7 @@ F-043,painel,"Tela de usuários (autorizar, revogar, perfil, resetar PIN)",must,
 F-044,painel,Lista e ficha de produtores e rotas no painel,should,S07;S08;S09,F03,melhoria,partial,produtores e rotas (lista e ficha) prontos; o mapa é do M4
 F-045,painel,Comando /painel envia o link só para o administrador,should,B08,F01,paridade,yes,/painel vale para todo usuário ativo (precisa da sessão do PIN); telas de admin só para admin
 F-046,painel,"Trilha de auditoria (quem autorizou, aplicou, apagou)",should,S12,F05,melhoria,yes,feito (M4)
-F-047,painel,"Configurações (tempo do PIN, página da busca)",could,S13,F02,melhoria,no,marco M3 a M5
+F-047,painel,"Configurações (tempo do PIN, página da busca)",could,S13,F02,melhoria,yes,feito (M5)
 F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria,yes,feito (M4): pontos de produtores e rota destacada
 F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,no,marco M3 a M5
 F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria,partial,CPF nunca é lido; produtor apagado a pedido não volta e some do KML de rota ao importar; o KML de rota é guardado como veio (aviso CPF_NO_KML se houver CPF nele); apagar produtor pelo painel é do M3

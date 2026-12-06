@@ -28,7 +28,7 @@ Nunca commitar nomes ou códigos reais de produtores, nem nomes de motoristas. D
 ## Pendências (ordem sugerida)
 1. Parte 3: treinar a macro da extensão (motivo de PC/NC, litros, nome do motorista). A extensão não guarda token: envia ao servidor.
 2. Redesenhar lista e ficha de produtores com mais cuidado (hoje só no estilo novo).
-3. Importador de rotas e telas Enviar/Envios/Rotas: **feitos**, junto com o comando `rota` do bot (ver build-log). Falta rodar o KML real de rotas e confirmar o formato; Mapas (S10 e S11): **feitos**. Usuários e Auditoria: **feitos**. Configurações e importar produtores pelo painel seguem pendentes.
+3. Importador de rotas e telas Enviar/Envios/Rotas: **feitos**, junto com o comando `rota` do bot (ver build-log). Falta rodar o KML real de rotas e confirmar o formato; Mapas (S10 e S11): **feitos**. Usuários, Auditoria e Configurações: **feitos**. Importar produtores pelo painel segue pendente.
 4. Configurar o Supabase real e rodar os testes de RLS lá (hoje usa um stub local); texto da política de privacidade; `/replica-test`.
 5. Aberto: reescrever o histórico git de dois nomes reais de produtores enviados em commits antigos (exige force-push, só com autorização do usuário).
 

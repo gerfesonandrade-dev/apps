@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { wrapRouteKml } from '../kml/routes';
+import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
+import { diff } from './settings-diff';
 import type {
   AppUser, AuditEntry, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
   MapPoint, Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
@@ -312,6 +314,21 @@ export class MemoryData implements DataLayer {
       };
     });
     return { items, total: all.length };
+  }
+  private settings: Settings = {};
+  async getSettings(): Promise<Settings> {
+    return { ...this.settings };
+  }
+  async saveSettings(actorId: string, values: Settings): Promise<void> {
+    const before = { ...this.settings };
+    const clean: Settings = {};
+    for (const k of SETTING_KEYS) {
+      const v = sanitizeSetting(k, values[k]);
+      if (v !== undefined) clean[k] = v;
+    }
+    this.settings = { ...this.settings, ...clean };
+    const changes = diff(before, this.settings);
+    if (Object.keys(changes).length) await this.audit(actorId, 'config.salvar', 'app_settings', undefined, changes);
   }
   async endPanelSessions(userId: string): Promise<void> {
     for (const [k, v] of this.sessions) if (v.userId === userId) this.sessions.delete(k);

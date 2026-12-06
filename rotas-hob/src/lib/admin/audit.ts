@@ -10,6 +10,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   'importacao.descartar': 'Descartou o envio',
   'rota.baixar_kml': 'Baixou o KML da rota',
   'produtor.apagar': 'Apagou um produtor (a pedido do titular)',
+  'config.salvar': 'Salvou as configurações',
   'painel.entrar': 'Entrou no painel',
   'painel.link': 'Pediu o link do painel',
 };
@@ -20,6 +21,7 @@ export const AUDIT_GROUPS: Record<string, string> = {
   importacao: 'Envios',
   rota: 'Rotas',
   produtor: 'Produtores',
+  config: 'Configurações',
   painel: 'Acesso ao painel',
 };
 

@@ -289,6 +289,25 @@ describe('busca e ficha', () => {
   });
 });
 
+describe('configurações do painel valem no bot', () => {
+  it('tamanho da página muda sem reiniciar o bot', async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1, '4321');
+    const itens = () => h.buttons().filter((b: { text: string; callback_data?: string }) => b.callback_data !== 'noop' && !/[‹›]/.test(b.text)).length;
+    h.clear();
+    await h.say(1, 'exemplo');
+    expect(itens()).toBe(8);
+    await h.data.saveSettings('qualquer', { 'busca.pagina': 3 });
+    h.clear();
+    await h.say(1, 'exemplo');
+    expect(itens()).toBe(3);
+    await h.data.saveSettings('qualquer', { 'busca.pagina': 8 });
+    h.clear();
+    await h.say(1, 'exemplo');
+    expect(itens()).toBe(8);
+  });
+});
+
 describe('administração de usuários', () => {
   it('admin autoriza e revoga; quem não é admin não pode', async () => {
     const h = makeHarness();
