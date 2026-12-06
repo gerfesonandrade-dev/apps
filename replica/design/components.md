@@ -199,3 +199,14 @@ node shot.js                                  # preview-claro.png e preview-escu
 
 O rebrand (`/replica-brand`) troca só os valores de cor em `tokens.json` e `tokens.dark.json`;
 os nomes dos papéis ficam. O `teal` atual é um valor provisório.
+
+## Marca (Manual de Identidade ROTAS HOB)
+
+Aplicada nos tokens em vez de por componente. O que mudou em relação ao manual, e por quê:
+
+- **Laranja `#FF6B00` como fundo de botão e destaque.** Texto branco sobre ele dá 2,8:1 (reprova AA). Os botões primários usam texto azul-marinho `#0E1E31` (6,5:1). Texto ou link laranja sobre fundo claro usa `accent-text` `#B34700`; no escuro, `#FF8A3D`.
+- **Vermelho da marca `#F01818`.** Com branco dá 4,33:1. O papel `danger` usa `#C81414` no claro e `#FF6B6B` no escuro.
+- **Gradiente da marca** (`--gradient-brand`, classe `.brand-bar`): só em faixas e ícones, nunca atrás de texto, porque a ponta vermelha não passa AA.
+- **Tipografia.** Títulos e o nome da marca: Montserrat ExtraBold itálico em caixa alta (classe `.font-display`). Texto corrido e tabelas: Inter. Códigos e coordenadas: JetBrains Mono. Nomes de produtor (dado, não título) ficam em Inter negrito.
+- **Logo.** `Logo.tsx` usa o ícone (R com a formiga) em PNG transparente mais o nome em texto, para ler bem no tema claro e no escuro. Os arquivos completos ficam em `public/brand/`.
+- **Anel de foco:** azul-marinho no claro, amarelo `#F5B700` no escuro.

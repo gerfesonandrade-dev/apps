@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { assertPanelEnabled } from '@/lib/panel';
+import { Logo } from '@/components/Logo';
 import { Alert } from '@/components/ui/Alert';
 
 export const metadata: Metadata = { title: 'Entrar' };
@@ -9,7 +10,7 @@ export default function Login() {
   assertPanelEnabled();
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4">
-      <h1 className="text-xl font-bold">ROTAS HOB</h1>
+      <h1 className="m-0"><Logo size={44} /></h1>
       <Alert variant="info" title="Tela S01.">O login com e-mail e senha chega no marco M3.</Alert>
       <form className="flex flex-col gap-3" aria-disabled>
         <div className="flex flex-col gap-1">

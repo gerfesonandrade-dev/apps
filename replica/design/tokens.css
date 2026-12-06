@@ -1,35 +1,38 @@
 /* GERADO por build_tokens.py. Não edite à mão. */
 :root {
   --color-bg: #ffffff;
-  --color-surface: #f3f6f5;
+  --color-surface: #f4f6f9;
   --color-surface-raised: #ffffff;
-  --color-border: #d9e1de;
-  --color-border-input: #6a7773;
-  --color-text: #101a19;
-  --color-text-muted: #4a5956;
-  --color-accent: #0a6b68;
-  --color-accent-hover: #07514f;
-  --color-on-accent: #ffffff;
-  --color-accent-subtle: #def1ef;
-  --color-on-accent-subtle: #064745;
-  --color-danger: #b3261e;
+  --color-border: #dce2ea;
+  --color-border-input: #66758a;
+  --color-text: #0e1e31;
+  --color-text-muted: #4a5b70;
+  --color-accent: #ff6b00;
+  --color-accent-hover: #e05a00;
+  --color-on-accent: #0e1e31;
+  --color-accent-text: #b34700;
+  --color-accent-subtle: #ffe9d9;
+  --color-on-accent-subtle: #7a3000;
+  --color-danger: #c81414;
   --color-on-danger: #ffffff;
-  --color-danger-subtle: #fde8e6;
-  --color-on-danger-subtle: #7a1812;
-  --color-success: #17703f;
+  --color-danger-subtle: #fde8e8;
+  --color-on-danger-subtle: #7f1010;
+  --color-success: #0f7a3e;
   --color-success-subtle: #dff3e7;
-  --color-on-success-subtle: #0f4d2b;
-  --color-warning: #9a5b00;
-  --color-warning-subtle: #fff1d0;
-  --color-on-warning-subtle: #6b3f00;
-  --color-focus-ring: #1a5fd6;
-  --color-map-route: #0a6b68;
-  --color-map-stop: #1f4fb8;
-  --color-map-support: #8a4b00;
-  --color-map-invalid: #b3261e;
+  --color-on-success-subtle: #0b4d28;
+  --color-warning: #8a5a00;
+  --color-warning-subtle: #fff0c2;
+  --color-on-warning-subtle: #5f3f00;
+  --color-focus-ring: #0e1e31;
+  --color-map-route: #d95500;
+  --color-map-stop: #0e1e31;
+  --color-map-support: #8a5a00;
+  --color-map-invalid: #c81414;
   --color-on-map-marker: #ffffff;
-  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: 'Inter Variable', Inter, Roboto, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', Consolas, ui-monospace, monospace;
+  --font-display: 'Montserrat Variable', Montserrat, 'Exo 2', Rajdhani, 'Inter Variable', system-ui, sans-serif;
+  --gradient-brand: linear-gradient(135deg, #F01818 0%, #FF6B00 55%, #F5B700 100%);
   --text-xs-size: 12px; --text-xs-line: 16px; --text-xs-weight: 500;
   --text-sm-size: 14px; --text-sm-line: 20px; --text-sm-weight: 400;
   --text-base-size: 16px; --text-base-line: 24px; --text-base-weight: 400;
@@ -67,66 +70,68 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg: #0f1716;
-    --color-surface: #172220;
-    --color-surface-raised: #1e2d2b;
-    --color-border: #2b3d3a;
-    --color-border-input: #7f918d;
-    --color-text: #eaf2f0;
-    --color-text-muted: #a5b5b1;
-    --color-accent: #4cc4be;
-    --color-accent-hover: #7ad8d3;
-    --color-on-accent: #062321;
-    --color-accent-subtle: #123a38;
-    --color-on-accent-subtle: #bff0ec;
-    --color-danger: #ff8a80;
-    --color-on-danger: #3b0a07;
-    --color-danger-subtle: #3d1714;
-    --color-on-danger-subtle: #ffc9c4;
-    --color-success: #5fd68e;
-    --color-success-subtle: #11331f;
-    --color-on-success-subtle: #bff0d3;
-    --color-warning: #f5b94a;
-    --color-warning-subtle: #3a2a08;
-    --color-on-warning-subtle: #ffe2a3;
-    --color-focus-ring: #7aa7ff;
-    --color-map-route: #4cc4be;
-    --color-map-stop: #8fb2ff;
-    --color-map-support: #f0a050;
-    --color-map-invalid: #ff8a80;
-    --color-on-map-marker: #0f1716;
+    --color-bg: #0e1e31;
+    --color-surface: #152a43;
+    --color-surface-raised: #1b3350;
+    --color-border: #2b4466;
+    --color-border-input: #7d93ae;
+    --color-text: #f4f7fb;
+    --color-text-muted: #a9b8cc;
+    --color-accent: #ff6b00;
+    --color-accent-hover: #ff8533;
+    --color-on-accent: #0e1e31;
+    --color-accent-text: #ff8a3d;
+    --color-accent-subtle: #3d2412;
+    --color-on-accent-subtle: #ffc9a3;
+    --color-danger: #ff6b6b;
+    --color-on-danger: #2b0606;
+    --color-danger-subtle: #3e1620;
+    --color-on-danger-subtle: #ffc3c3;
+    --color-success: #4ade80;
+    --color-success-subtle: #0f3a28;
+    --color-on-success-subtle: #bff2d4;
+    --color-warning: #f5b700;
+    --color-warning-subtle: #3d3000;
+    --color-on-warning-subtle: #ffe08a;
+    --color-focus-ring: #f5b700;
+    --color-map-route: #ff8a3d;
+    --color-map-stop: #e6eef9;
+    --color-map-support: #f5b700;
+    --color-map-invalid: #ff6b6b;
+    --color-on-map-marker: #0e1e31;
     color-scheme: dark;
   }
 }
 [data-theme="dark"] {
-  --color-bg: #0f1716;
-  --color-surface: #172220;
-  --color-surface-raised: #1e2d2b;
-  --color-border: #2b3d3a;
-  --color-border-input: #7f918d;
-  --color-text: #eaf2f0;
-  --color-text-muted: #a5b5b1;
-  --color-accent: #4cc4be;
-  --color-accent-hover: #7ad8d3;
-  --color-on-accent: #062321;
-  --color-accent-subtle: #123a38;
-  --color-on-accent-subtle: #bff0ec;
-  --color-danger: #ff8a80;
-  --color-on-danger: #3b0a07;
-  --color-danger-subtle: #3d1714;
-  --color-on-danger-subtle: #ffc9c4;
-  --color-success: #5fd68e;
-  --color-success-subtle: #11331f;
-  --color-on-success-subtle: #bff0d3;
-  --color-warning: #f5b94a;
-  --color-warning-subtle: #3a2a08;
-  --color-on-warning-subtle: #ffe2a3;
-  --color-focus-ring: #7aa7ff;
-  --color-map-route: #4cc4be;
-  --color-map-stop: #8fb2ff;
-  --color-map-support: #f0a050;
-  --color-map-invalid: #ff8a80;
-  --color-on-map-marker: #0f1716;
+  --color-bg: #0e1e31;
+  --color-surface: #152a43;
+  --color-surface-raised: #1b3350;
+  --color-border: #2b4466;
+  --color-border-input: #7d93ae;
+  --color-text: #f4f7fb;
+  --color-text-muted: #a9b8cc;
+  --color-accent: #ff6b00;
+  --color-accent-hover: #ff8533;
+  --color-on-accent: #0e1e31;
+  --color-accent-text: #ff8a3d;
+  --color-accent-subtle: #3d2412;
+  --color-on-accent-subtle: #ffc9a3;
+  --color-danger: #ff6b6b;
+  --color-on-danger: #2b0606;
+  --color-danger-subtle: #3e1620;
+  --color-on-danger-subtle: #ffc3c3;
+  --color-success: #4ade80;
+  --color-success-subtle: #0f3a28;
+  --color-on-success-subtle: #bff2d4;
+  --color-warning: #f5b700;
+  --color-warning-subtle: #3d3000;
+  --color-on-warning-subtle: #ffe08a;
+  --color-focus-ring: #f5b700;
+  --color-map-route: #ff8a3d;
+  --color-map-stop: #e6eef9;
+  --color-map-support: #f5b700;
+  --color-map-invalid: #ff6b6b;
+  --color-on-map-marker: #0e1e31;
   color-scheme: dark;
 }
 
@@ -135,5 +140,9 @@ html { font-family: var(--font-sans); font-size: 16px; color: var(--color-text);
 body { margin: 0; line-height: var(--text-base-line); }
 :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tnum { font-variant-numeric: tabular-nums; }
+/* Títulos e destaques da marca: Montserrat ExtraBold itálico, caixa alta (Manual de Identidade, seção 05) */
+.font-display { font-family: var(--font-display); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em; }
+/* Barra de destaque com o gradiente oficial. Só como faixa/ícone: nunca atrás de texto (o vermelho não passa AA). */
+.brand-bar { background-image: var(--gradient-brand); }
 .code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

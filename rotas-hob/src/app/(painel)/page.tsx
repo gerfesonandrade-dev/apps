@@ -13,7 +13,7 @@ export default async function Inicio() {
   const stale = age !== undefined && age > STALE_DAYS;
   return (
     <>
-      <h1 className="mb-4 text-xl font-bold">Início</h1>
+      <h1 className="mb-4 font-display text-xl">Início</h1>
       {date ? (
         <Alert variant={stale ? 'warning' : 'info'} title={stale ? `Dados com ${age} dias.` : `Dados de ${date}.`}>
           {stale ? 'Envie um novo export do SmartQuestion.' : 'Último envio aplicado.'}

@@ -14,6 +14,7 @@ module.exports = {
         "accent": "var(--color-accent)",
         "accent-hover": "var(--color-accent-hover)",
         "on-accent": "var(--color-on-accent)",
+        "accent-text": "var(--color-accent-text)",
         "accent-subtle": "var(--color-accent-subtle)",
         "on-accent-subtle": "var(--color-on-accent-subtle)",
         "danger": "var(--color-danger)",
@@ -39,7 +40,13 @@ module.exports = {
         ],
         "mono": [
           "var(--font-mono)"
+        ],
+        "display": [
+          "var(--font-display)"
         ]
+      },
+      "backgroundImage": {
+        "brand": "var(--gradient-brand)"
       },
       "fontSize": {
         "xs": [

@@ -24,13 +24,13 @@ export default async function Produtores({ searchParams }: { searchParams: Promi
   const href = (p: number) => `/produtores?${new URLSearchParams({ ...(query ? { q: query } : {}), page: String(p) })}`;
 
   const columns: Column<Row>[] = [
-    { key: 'name', header: 'Nome', primary: true, cell: (r) => <Link className="font-semibold text-accent underline-offset-2 hover:underline" href={`/produtores/${r.id}`}>{r.name}</Link> },
+    { key: 'name', header: 'Nome', primary: true, cell: (r) => <Link className="font-semibold text-accent-text underline-offset-2 hover:underline" href={`/produtores/${r.id}`}>{r.name}</Link> },
     { key: 'code', header: 'Código', cell: (r) => <CopyCode code={r.code} /> },
   ];
 
   return (
     <>
-      <h1 className="mb-4 text-xl font-bold">Produtores</h1>
+      <h1 className="mb-4 font-display text-xl">Produtores</h1>
       <SearchField action="/produtores" label="Buscar produtor" defaultValue={query} placeholder="Código ou nome" />
       <p className="my-3 text-sm text-text-muted" aria-live="polite">
         {res.total} {res.total === 1 ? 'produtor' : 'produtores'}{query ? ` para "${query}"` : ''}

@@ -1,34 +1,35 @@
 {
-  "_about": "ROTAS HOB design tokens (escuro). Papéis, não cores: o rebrand muda só os valores. Checar: python3 contrast.py <arquivo>",
+  "_about": "ROTAS HOB design tokens (escuro, fundo azul marinho da marca). Checar: python3 contrast.py tokens.dark.json",
   "color": {
-    "bg": "#0f1716",
-    "surface": "#172220",
-    "surface-raised": "#1e2d2b",
-    "border": "#2b3d3a",
-    "border-input": "#7f918d",
-    "text": "#eaf2f0",
-    "text-muted": "#a5b5b1",
-    "accent": "#4cc4be",
-    "accent-hover": "#7ad8d3",
-    "on-accent": "#062321",
-    "accent-subtle": "#123a38",
-    "on-accent-subtle": "#bff0ec",
-    "danger": "#ff8a80",
-    "on-danger": "#3b0a07",
-    "danger-subtle": "#3d1714",
-    "on-danger-subtle": "#ffc9c4",
-    "success": "#5fd68e",
-    "success-subtle": "#11331f",
-    "on-success-subtle": "#bff0d3",
-    "warning": "#f5b94a",
-    "warning-subtle": "#3a2a08",
-    "on-warning-subtle": "#ffe2a3",
-    "focus-ring": "#7aa7ff",
-    "map-route": "#4cc4be",
-    "map-stop": "#8fb2ff",
-    "map-support": "#f0a050",
-    "map-invalid": "#ff8a80",
-    "on-map-marker": "#0f1716"
+    "bg": "#0e1e31",
+    "surface": "#152a43",
+    "surface-raised": "#1b3350",
+    "border": "#2b4466",
+    "border-input": "#7d93ae",
+    "text": "#f4f7fb",
+    "text-muted": "#a9b8cc",
+    "accent": "#ff6b00",
+    "accent-hover": "#ff8533",
+    "on-accent": "#0e1e31",
+    "accent-text": "#ff8a3d",
+    "accent-subtle": "#3d2412",
+    "on-accent-subtle": "#ffc9a3",
+    "danger": "#ff6b6b",
+    "on-danger": "#2b0606",
+    "danger-subtle": "#3e1620",
+    "on-danger-subtle": "#ffc3c3",
+    "success": "#4ade80",
+    "success-subtle": "#0f3a28",
+    "on-success-subtle": "#bff2d4",
+    "warning": "#f5b700",
+    "warning-subtle": "#3d3000",
+    "on-warning-subtle": "#ffe08a",
+    "focus-ring": "#f5b700",
+    "map-route": "#ff8a3d",
+    "map-stop": "#e6eef9",
+    "map-support": "#f5b700",
+    "map-invalid": "#ff6b6b",
+    "on-map-marker": "#0e1e31"
   },
   "pairs": [
     [
@@ -36,7 +37,47 @@
       "bg"
     ],
     [
+      "text-muted",
+      "bg"
+    ],
+    [
+      "accent-text",
+      "bg"
+    ],
+    [
+      "danger",
+      "bg"
+    ],
+    [
+      "success",
+      "bg"
+    ],
+    [
+      "warning",
+      "bg"
+    ],
+    [
       "text",
+      "surface"
+    ],
+    [
+      "text-muted",
+      "surface"
+    ],
+    [
+      "accent-text",
+      "surface"
+    ],
+    [
+      "danger",
+      "surface"
+    ],
+    [
+      "success",
+      "surface"
+    ],
+    [
+      "warning",
       "surface"
     ],
     [
@@ -45,14 +86,22 @@
     ],
     [
       "text-muted",
-      "bg"
+      "surface-raised"
     ],
     [
-      "text-muted",
-      "surface"
+      "accent-text",
+      "surface-raised"
     ],
     [
-      "text-muted",
+      "danger",
+      "surface-raised"
+    ],
+    [
+      "success",
+      "surface-raised"
+    ],
+    [
+      "warning",
       "surface-raised"
     ],
     [
@@ -64,24 +113,8 @@
       "accent-hover"
     ],
     [
-      "accent",
-      "bg"
-    ],
-    [
-      "accent",
-      "surface"
-    ],
-    [
       "on-accent-subtle",
       "accent-subtle"
-    ],
-    [
-      "danger",
-      "bg"
-    ],
-    [
-      "danger",
-      "surface"
     ],
     [
       "on-danger",
@@ -92,28 +125,20 @@
       "danger-subtle"
     ],
     [
-      "success",
-      "bg"
-    ],
-    [
-      "success",
-      "surface"
-    ],
-    [
       "on-success-subtle",
       "success-subtle"
     ],
     [
-      "warning",
-      "bg"
-    ],
-    [
-      "warning",
-      "surface"
-    ],
-    [
       "on-warning-subtle",
       "warning-subtle"
+    ],
+    [
+      "on-map-marker",
+      "map-stop"
+    ],
+    [
+      "on-map-marker",
+      "map-support"
     ],
     [
       "border-input",
@@ -156,12 +181,9 @@
       "ui"
     ],
     [
-      "on-map-marker",
-      "map-stop"
-    ],
-    [
-      "on-map-marker",
-      "map-support"
+      "accent",
+      "bg",
+      "ui"
     ]
   ]
 }

@@ -13,6 +13,8 @@ def color_vars(c, indent="  "):
 css = ["/* GERADO por build_tokens.py. Não edite à mão. */", ":root {", color_vars(light["color"])]
 css.append(f'  --font-sans: {light["font"]["sans"]};')
 css.append(f'  --font-mono: {light["font"]["mono"]};')
+css.append(f'  --font-display: {light["font"]["display"]};')
+css.append(f'  --gradient-brand: {light["gradient"]["brand"]};')
 for k, t in light["type"].items():
     css.append(f'  --text-{k}-size: {t["size"]}px; --text-{k}-line: {t["line"]}px; --text-{k}-weight: {t["weight"]};')
 for i, v in enumerate(light["space"]):
@@ -34,6 +36,10 @@ html { font-family: var(--font-sans); font-size: 16px; color: var(--color-text);
 body { margin: 0; line-height: var(--text-base-line); }
 :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tnum { font-variant-numeric: tabular-nums; }
+/* Títulos e destaques da marca: Montserrat ExtraBold itálico, caixa alta (Manual de Identidade, seção 05) */
+.font-display { font-family: var(--font-display); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em; }
+/* Barra de destaque com o gradiente oficial. Só como faixa/ícone: nunca atrás de texto (o vermelho não passa AA). */
+.brand-bar { background-image: var(--gradient-brand); }
 .code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 """)
@@ -44,7 +50,8 @@ preset = {
   "theme": {
     "extend": {
       "colors": {n: f"var(--color-{n})" for n in names},
-      "fontFamily": {"sans": ["var(--font-sans)"], "mono": ["var(--font-mono)"]},
+      "fontFamily": {"sans": ["var(--font-sans)"], "mono": ["var(--font-mono)"], "display": ["var(--font-display)"]},
+      "backgroundImage": {"brand": "var(--gradient-brand)"},
       "fontSize": {k: [f"var(--text-{k}-size)", {"lineHeight": f"var(--text-{k}-line)", "fontWeight": f"var(--text-{k}-weight)"}] for k in light["type"]},
       "borderRadius": {k: f"var(--radius-{k})" for k in light["radius"]},
       "boxShadow": {k: f"var(--shadow-{k})" for k in light["shadow"]},

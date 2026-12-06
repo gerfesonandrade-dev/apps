@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert } from './ui/Alert';
+import { Logo } from './Logo';
 import { NavLinks } from './NavLinks';
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -12,7 +13,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* celular e tablet: barra no topo com menu */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:hidden">
-        <span className="font-bold">ROTAS HOB</span>
+        <Logo size={28} />
         <details className="relative">
           <summary className="flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center rounded-md hover:bg-surface-raised" aria-label="Abrir menu">
             <Menu aria-hidden size={22} />
@@ -25,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* computador: barra lateral fixa */}
       <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col gap-4 border-r border-border bg-surface p-3 lg:flex">
-        <div className="px-3 pt-2 text-lg font-bold">ROTAS HOB</div>
+        <div className="px-3 pt-2"><Logo /></div>
         <nav aria-label="Principal">
           <NavLinks />
         </nav>

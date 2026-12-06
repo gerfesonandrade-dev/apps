@@ -27,7 +27,7 @@ export default async function Produtor({ params }: { params: Promise<{ id: strin
   const validCount = p.locations.filter((l) => l.valid).length;
   return (
     <>
-      <Link href="/produtores" className="mb-3 inline-flex min-h-touch items-center gap-1 text-sm text-accent hover:underline">
+      <Link href="/produtores" className="mb-3 inline-flex min-h-touch items-center gap-1 text-sm text-accent-text hover:underline">
         <ChevronLeft aria-hidden size={16} /> Produtores
       </Link>
       <h1 className="text-xl font-bold break-words">{p.name}</h1>
