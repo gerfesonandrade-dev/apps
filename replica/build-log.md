@@ -59,3 +59,11 @@ Dados reais nunca entram no repositório.
 
 M1 (acesso e busca completos) tem pouco a fazer além do botão Aprovar/Recusar. O caminho crítico é
 M2 (importador do export combinado de rotas) e o backend real. Recomendo `/replica-backend` agora.
+
+## Marca aplicada (2026-12-06)
+
+Manual de Identidade ROTAS HOB aplicado: paleta nos tokens claro e escuro (contraste AA: 35 e 36 pares, 0 falhas), Montserrat itálico para títulos, JetBrains Mono para códigos, logo no menu e no login, favicon, imagem de compartilhamento (OG) e avatar do bot em `public/brand/`. Verificado: typecheck, 34 testes, build, axe sem violações em claro/escuro, 390 e 1440 px, sem erro de console nem rolagem horizontal.
+
+Pendências da marca:
+- Os arquivos do manual são imagens (PNG derivadas de JPEG). Fiz versões com fundo transparente, mas para impressão (45 mm / 12 mm) e uso em tamanho grande precisamos dos vetores (SVG/AI) originais.
+- A assinatura da logo diz "BOT TLC". Nos textos do sistema o nome é SmartQuestion; confirmar se a arte ganha uma variante sem a assinatura.
