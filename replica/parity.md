@@ -1,13 +1,13 @@
-## Parity: 92.2 / 100
+## Parity: 92.9 / 100
 
-features 92.2  (63 counted, must-haves 36 of 41 done)
+features 92.9  (63 counted, must-haves 36 of 41 done)
 
 Not shippable yet: 5 must-have features are not done.
 
 ## By area, weakest first
 - plataforma                    70.0  (2 features)
-- dados                         83.3  (12 features)
 - privacidade                   83.3  (3 features)
+- dados                         86.7  (12 features)
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
 - acesso                        96.8  (12 features)
@@ -22,7 +22,6 @@ Not shippable yet: 5 must-have features are not done.
 - [should] rotas: Abrir a rota inteira no mapa (link com as paradas), partial
 - [could] acesso: Limitar o usuário a sub-regiões (adiado para depois da v1), no
 - [could] busca: Produtores perto de mim (mensagem de localização), no
-- [could] dados: Aviso ao admin quando os dados passam de N dias sem atualização, no
 - [could] dados: Última coleta em tempo real pela API do SmartQuestion, no
 ## Layout por tela
 
@@ -51,6 +50,6 @@ Nenhum S1 ou S2 aberto (BUG-006, S1, foi corrigido).
 
 1. Rodar o importador com os KML reais e ajustar o que o formato real mostrar (fecha F-031, F-036, F-057).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
-3. Aviso ao admin quando os dados passam de N dias sem atualização (F-040).
-4. Produtores perto de mim, por localização (F-024).
+3. Produtores perto de mim, por localização (F-024).
+4. Limitar usuário a sub-regiões (F-058), só se a operação pedir.
 5. Registro de erros e alerta de falha de importação (F-055).

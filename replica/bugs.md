@@ -103,4 +103,5 @@ Status: fixed (erase.ts: reescreve KML guardado, tira o vértice do trajeto e da
 - Aviso de hidratação sobre `caret-color` nas capturas do Playwright: parece artefato do navegador automatizado, não aparece no console dos casos e2e.
 - Os tiles do OpenStreetMap não carregam neste ambiente (sem internet); o fundo ficou cinza nas capturas. Conferir no navegador real.
 - O Next devolve status 200 (e não 404) nas páginas de "não encontrado" dentro do painel, porque a página já começou a transmitir. A tela é a certa; só o código HTTP difere. Sem efeito para quem usa; relevante só para robôs.
+- Falha intermitente em `tests/producers-import.test.ts` (2 testes esperavam 0 produtor ou 0 arquivo e acharam 1) em 2 de cerca de 15 execuções completas, sem causa achada; 3 repetições seguidas passaram. Suspeita: algo assíncrono de um arquivo de teste anterior escrevendo no mesmo banco. Se voltar, rodar o arquivo isolado e com `--sequence.shuffle=false`.
 - Formato real dos KML de rotas e de produtores (nomes dos arquivos, quantidade, distância, tipo dos apoios): nunca esteve neste ambiente.

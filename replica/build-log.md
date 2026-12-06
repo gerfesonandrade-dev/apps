@@ -208,3 +208,9 @@ Antes, uma falha inesperada ao conferir, aplicar, arquivar, restaurar ou descart
 Fora do alcance: falha do cron de limpeza e do bot (ficam só no log do servidor); isso pede uma ferramenta de monitoramento no deploy.
 
 Verificação: 257 testes (5 novos de falha), tsc, build e 31 casos e2e (novo FL-H1: aviso para administrador, ausente para consulta, axe, link para a Auditoria).
+
+## Aviso de dados desatualizados (2026-12-06)
+
+Nova configuração **Aviso de dados desatualizados** (`dados.alerta_dias`, 1 a 90 dias, padrão 7). Quando a data dos dados dos produtores passa do limite, o Início do **administrador** mostra um alerta com link para enviar o arquivo novo, e o cron diário manda uma mensagem no Telegram aos administradores no primeiro dia depois do limite e depois a cada 7 dias (não enche a conversa). Sem nenhum produtor no sistema, o Início avisa e o Telegram não (não há "atraso" a medir). Regras puras em `src/lib/data/stale.ts` (4 testes); o perfil consulta não vê o aviso. Verificação: 261 testes, tsc, build e 32 casos e2e (novo DA-H1 com dado de 30 dias).
+
+Limite conhecido: a data usada é a dos produtores (`data_as_of`); o atraso das rotas não é medido.

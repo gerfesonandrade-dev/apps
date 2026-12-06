@@ -399,6 +399,26 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     await ctx.close();
   });
 
+  await test('DA-H1', 'dados parados há mais que o limite: aviso no Início do administrador (não do consulta) com link para enviar', async () => {
+    const url = process.env.DATABASE_URL;
+    ok(url && /(dev|e2e|test)/i.test(url), 'DATABASE_URL de dev/e2e precisa estar no ambiente');
+    const psql = (q) => require('node:child_process').execFileSync('psql', [url, '-qtAc', q]).toString();
+    await go(A, '/'); await A.waitForTimeout(800);
+    ok(!(await A.getByText('Dados dos produtores desatualizados').count()), 'avisou com dado novo');
+    psql(`update producers set data_as_of = now() - interval '30 days'`);
+    try {
+      await go(A, '/');
+      await A.getByText('Dados dos produtores desatualizados').waitFor({ timeout: 10000 }).catch(() => { throw new Error('sem o aviso'); });
+      ok(await A.getByText('há 30 dias', { exact: false }).count(), 'sem os dias');
+      await axeOk(A);
+      await A.getByRole('link', { name: 'Enviar produtores' }).click(); await A.waitForURL(/\/importar/);
+      const ctx = await ctxFor(S.consulta); const C = await watched(ctx);
+      await go(C, '/'); await C.waitForTimeout(800);
+      ok(!(await C.getByText('Dados dos produtores desatualizados').count()), 'consulta viu o aviso');
+      await ctx.close();
+    } finally { psql(`update producers set data_as_of = now()`); }
+  });
+
   await admin.close();
   await browser.close();
 

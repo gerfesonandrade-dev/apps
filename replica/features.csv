@@ -38,7 +38,7 @@ F-036,dados,Aceitar o export combinado do SmartQuestion (várias rotas num KML),
 F-037,dados,Aceitar KMZ,should,S03,F06,paridade,yes,"KML, KMZ e ZIP com KML dentro; gzip feito pelo navegador por causa do limite de 4,5 MB da Vercel"
 F-038,dados,Rejeitar XML com entidades externas e ZIP malicioso,must,S03,F06,paridade,yes,"DOCTYPE/ENTITY recusados; ZIP com limite de arquivos, de bytes descompactados e de nome de entrada (testado com ZIP e gzip ""bomba"")"
 F-039,dados,Histórico de versões de cada rota,should,S05,F07,melhoria,yes,seção Histórico de versões na ficha da rota; arquivar volta a anterior
-F-040,dados,Aviso ao admin quando os dados passam de N dias sem atualização,could,S02,F06,melhoria,no,painel de envios: marco M3 (F-036 e F-037 entre M2 e M3)
+F-040,dados,Aviso ao admin quando os dados passam de N dias sem atualização,could,S02,F06,melhoria,yes,limite em dias nas Configurações (padrão 7); aviso no Início do administrador e mensagem no Telegram no primeiro dia depois do limite e a cada 7 dias (pelo cron diário)
 F-041,painel,Login do painel com e-mail e senha,must,S01,F01,paridade,yes,mudou o modo: sem e-mail e senha. /painel no bot gera link de uso único (5 min); o cookie de sessão dura 8 h (decisão registrada em backend.md)
 F-042,painel,Bloqueio após tentativas erradas e sessão segura,must,S01,F01,paridade,yes,"link de 144 bits, uso único, um link por vez, sessão em cookie httpOnly/Secure/SameSite; revogar derruba o PIN e o painel; testado contra o banco real"
 F-043,painel,"Tela de usuários (autorizar, revogar, perfil, resetar PIN)",must,S06,F05,paridade,yes,feito (M4)

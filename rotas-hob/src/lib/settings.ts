@@ -1,5 +1,5 @@
 /** Ajustes que o administrador muda no painel. A chave é a mesma da tabela `app_settings`. */
-export type SettingKey = 'pin.inatividade_min' | 'pin.erros_max' | 'pin.bloqueio_min' | 'busca.pagina' | 'busca.por_minuto';
+export type SettingKey = 'pin.inatividade_min' | 'pin.erros_max' | 'pin.bloqueio_min' | 'busca.pagina' | 'busca.por_minuto' | 'dados.alerta_dias';
 export type Settings = Partial<Record<SettingKey, number>>;
 
 export interface SettingDef {
@@ -18,6 +18,7 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   { key: 'pin.bloqueio_min', label: 'Tempo de bloqueio', help: 'Por quanto tempo a pessoa fica sem poder tentar o PIN.', unit: 'minutos', min: 1, max: 120, def: 15 },
   { key: 'busca.pagina', label: 'Resultados por página na busca', help: 'Quantos produtores aparecem por vez no bot.', unit: 'resultados', min: 3, max: 20, def: 8 },
   { key: 'busca.por_minuto', label: 'Limite de buscas por minuto', help: 'Por pessoa. Protege a base de uso exagerado.', unit: 'buscas', min: 5, max: 120, def: 30 },
+  { key: 'dados.alerta_dias', label: 'Aviso de dados desatualizados', help: 'Depois de quantos dias sem enviar produtores novos o administrador é avisado (Início e Telegram).', unit: 'dias', min: 1, max: 90, def: 7 },
 ];
 
 export const SETTING_KEYS: readonly SettingKey[] = SETTING_DEFS.map((d) => d.key);

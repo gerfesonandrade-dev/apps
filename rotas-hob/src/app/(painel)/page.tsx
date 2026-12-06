@@ -5,6 +5,8 @@ import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import Link from 'next/link';
 import { fmtDate, fmtDateTime } from '@/lib/bot/format';
+import { staleness } from '@/lib/data/stale';
+import { SETTING_DEFS } from '@/lib/settings';
 import { recentImportFailure, STAGE_LABEL, type ImportStage } from '@/lib/import/failure';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
@@ -21,6 +23,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     getData().stats(),
     user.role === 'admin' ? recentImportFailure(getData(), Date.now()) : null,
   ]);
+  const limit = user.role === 'admin' ? ((await getData().getSettings())['dados.alerta_dias'] ?? SETTING_DEFS.find((d) => d.key === 'dados.alerta_dias')!.def) : 0;
+  const old = user.role === 'admin' ? staleness(stats.dataAsOf, Date.now(), limit) : { stale: false, days: null };
   const first = user.displayName.split(' ')[0];
   const base = fmtDate(stats.dataAsOf);
 
@@ -38,6 +42,14 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         )}
       </div>
 
+      {old.stale && (
+        <div className="mb-4">
+          <Alert variant="warning" title="Dados dos produtores desatualizados.">
+            {old.days === null ? 'Ainda não há produtores no sistema.' : `A última atualização foi há ${old.days} dias (o aviso é depois de ${limit}).`}{' '}
+            <Link href="/importar" className="font-semibold underline">Enviar produtores</Link>
+          </Alert>
+        </div>
+      )}
       {failure && (
         <div className="mb-4">
           <Alert variant="error" title="Um envio falhou nos últimos 7 dias.">
