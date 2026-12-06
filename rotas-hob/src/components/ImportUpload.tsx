@@ -23,6 +23,7 @@ export function ImportUpload() {
     e.preventDefault();
     const file = new FormData(e.currentTarget).get('arquivo');
     if (!(file instanceof File) || file.size === 0) return setErr({ text: 'Escolha um arquivo .kml, .kmz ou .zip.' });
+    const dataDados = String(new FormData(e.currentTarget).get('data') ?? '');
     setErr(null);
     setBusy(true);
     try {
@@ -31,11 +32,11 @@ export function ImportUpload() {
       const body: Blob = packed ?? file;
       if (body.size > MAX_BYTES) {
         const mb = (body.size / 1048576).toFixed(1).replace('.', ',');
-        return setErr({ text: `O arquivo tem ${mb} MB mesmo comprimido e o limite é 4 MB. Envie um ZIP só com o KML de rotas.` });
+        return setErr({ text: `O arquivo tem ${mb} MB mesmo comprimido e o limite é 4 MB. Para produtores, envie um ZIP com os KMLs; para rotas, um ZIP só com o KML de rotas.` });
       }
       const res = await fetch('/api/imports', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name), ...(packed ? { 'X-Encoding': 'gzip' } : {}) },
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name), ...(packed ? { 'X-Encoding': 'gzip' } : {}), ...(dataDados ? { 'X-Data-Date': dataDados } : {}) },
         body,
       });
       const json = (await res.json().catch(() => ({}))) as { id?: string; erro?: string };
@@ -51,13 +52,22 @@ export function ImportUpload() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
       <div className="flex flex-col gap-1">
-        <label htmlFor={hid} className="text-sm font-semibold">Arquivo de rotas</label>
+        <label htmlFor={hid} className="text-sm font-semibold">Arquivo de rotas ou de produtores</label>
         <input
           id={hid} name="arquivo" type="file" accept=".kml,.kmz,.zip,application/vnd.google-earth.kml+xml,application/zip"
           aria-describedby={`${hid}-ajuda`} aria-invalid={err ? true : undefined}
-          className="min-h-touch w-full rounded-md border border-border-input bg-surface-raised p-2 text-sm file:mr-3 file:min-h-8 file:rounded-md file:border-0 file:bg-accent-subtle file:px-3 file:font-semibold file:text-on-accent-subtle"
+          className="min-h-touch w-full rounded-md border border-border-input bg-surface-raised p-2 text-sm file:mr-3 file:min-h-[2rem] file:rounded-md file:border-0 file:bg-accent-subtle file:px-3 file:font-semibold file:text-on-accent-subtle"
         />
-        <p id={`${hid}-ajuda`} className="m-0 text-sm text-text-muted">KML do SmartQuestion com todas as rotas, ou um ZIP/KMZ com o KML dentro. Até 4 MB.</p>
+        <p id={`${hid}-ajuda`} className="m-0 text-sm text-text-muted">KML do SmartQuestion com todas as rotas, ou os KMLs de produtores num ZIP. Até 4 MB. O painel reconhece sozinho se é de rotas ou de produtores.</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${hid}-data`} className="text-sm font-semibold">Data dos dados (só para produtores)</label>
+        <input
+          id={`${hid}-data`} name="data" type="date" max={new Date().toISOString().slice(0, 10)}
+          aria-describedby={`${hid}-data-ajuda`}
+          className="min-h-touch w-full max-w-[14rem] rounded-md border border-border-input bg-surface-raised px-3 text-base"
+        />
+        <p id={`${hid}-data-ajuda`} className="m-0 text-sm text-text-muted">Dia em que o arquivo foi exportado. Aparece como &quot;Dados de…&quot; no bot e no painel. Em branco vale hoje.</p>
       </div>
       {err && (
         <p role="alert" className="m-0 rounded-md bg-danger-subtle px-4 py-3 text-sm text-on-danger-subtle">

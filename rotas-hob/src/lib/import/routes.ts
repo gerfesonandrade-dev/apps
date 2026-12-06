@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 const key = (lat: number | string, lon: number | string) => `${Number(lat)},${Number(lon)}`;
 
 export interface ChangeRow {
-  entity: 'rota' | 'apoio' | 'coordenada';
+  entity: 'rota' | 'apoio' | 'coordenada' | 'produtor';
   ref: string;
   change: 'novo' | 'alterado' | 'ausente_no_envio';
   before?: Record<string, unknown>;

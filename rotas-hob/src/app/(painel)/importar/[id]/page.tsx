@@ -22,21 +22,21 @@ const ERROS: Record<string, string> = {
   estado: 'Este envio não está mais nessa situação. Atualize a página para ver como ele está agora.',
   erros: 'O envio tem erros que impedem a aplicação. Corrija o arquivo e envie de novo.',
   arquivo: 'O arquivo deste envio não está mais guardado. Envie de novo.',
-  tipo: 'O painel só aplica envios de rotas.',
+  tipo: 'Este tipo de envio não pode ser aplicado pelo painel.',
   nao_encontrado: 'Envio não encontrado.',
   falha: 'Algo deu errado e nada foi alterado. Tente de novo; se repetir, avise o suporte.',
 };
 const OK: Record<string, string> = {
-  aplicado: 'Envio aplicado. As rotas novas já valem no painel e no bot.',
-  arquivado: 'Envio arquivado. As rotas voltaram à versão anterior.',
-  restaurado: 'Envio restaurado. As rotas dele voltaram a valer.',
+  aplicado: 'Envio aplicado. Já vale no painel e no bot.',
+  arquivado: 'Envio arquivado. Voltou a valer a versão anterior.',
+  restaurado: 'Envio restaurado. Os dados dele voltaram a valer.',
 };
 const CHANGE: Record<string, { tone: 'ok' | 'accent' | 'neutral'; text: string; icon: LucideIcon }> = {
   novo: { tone: 'ok', text: 'novo', icon: Plus },
   alterado: { tone: 'accent', text: 'alterado', icon: Pencil },
   ausente_no_envio: { tone: 'neutral', text: 'ausente no envio', icon: CircleMinus },
 };
-const ENTITY: Record<string, string> = { rota: 'Rota', apoio: 'Apoio', coordenada: 'Coordenada de produtor' };
+const ENTITY: Record<string, string> = { rota: 'Rota', apoio: 'Apoio', coordenada: 'Coordenada de produtor', produtor: 'Produtor' };
 const n = (v: unknown) => (typeof v === 'number' ? new Intl.NumberFormat('pt-BR').format(v) : '0');
 
 type ChangeRow = BatchDetail['changeList'][number];
@@ -49,6 +49,11 @@ function detail(c: ChangeRow): string {
     return parts.join(' · ');
   }
   if (typeof a.lat === 'number' && typeof a.lon === 'number') return `${a.lat}, ${a.lon}`;
+  if (c.entity === 'produtor') {
+    const b = (c.before ?? {}) as Record<string, unknown>;
+    const nm = (x: Record<string, unknown>) => [x.name, x.city].filter((v) => typeof v === 'string' && v).join(' · ');
+    return c.change === 'alterado' && nm(b) ? `${nm(b)} → ${nm(a)}` : nm(a);
+  }
   return '';
 }
 
@@ -61,6 +66,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!b) notFound();
   const s = b.summary;
   const isRoutes = b.kind === 'rotas';
+  const isProducers = b.kind === 'produtores';
+  const dataAsOf = typeof s.dataAsOf === 'string' ? s.dataAsOf : undefined;
   const truncated = b.changeList.length < Object.values(b.changeTotals).reduce((a, x) => a + x, 0);
 
   const changeCols: Column<ChangeRow>[] = [
@@ -101,14 +108,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
       )}
 
+      {isProducers && (
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <StatTile label="Produtores no arquivo" value={n(s.produtores)} />
+          <StatTile label="Novos" value={n(s.novos)} />
+          <StatTile label="Alterados" value={n(s.alterados)} />
+          <StatTile label="Sem mudança" value={n(s.iguais)} />
+          <StatTile label="Coordenadas novas" value={n(s.coordenadasNovas)} detail={s.coordenadasInvalidas ? `${n(s.coordenadasInvalidas)} fora da faixa` : undefined} />
+          <StatTile label="Apagados (LGPD)" value={n(s.apagadosLgpd)} detail="pulados" />
+        </div>
+      )}
+
       <Card title="O que fazer" id="acoes" className="mb-4">
         {b.status === 'conferido' && (
           <div className="flex flex-col gap-3">
             <p className="m-0 text-sm">
-              Nada mudou ainda. Ao aplicar, {n(s.novas)} rota(s) nova(s) e {n(s.alteradas)} alterada(s) passam a valer, e as versões atuais ficam guardadas.
+              {isProducers
+                ? <>Nada mudou ainda. Ao aplicar, {n(s.novos)} produtor(es) novo(s) e {n(s.alterados)} alterado(s) passam a valer{dataAsOf ? <>, com data dos dados {fmtDateTime(dataAsOf)?.slice(0, 10)}</> : null}, e o estado atual fica guardado para arquivar depois.</>
+                : <>Nada mudou ainda. Ao aplicar, {n(s.novas)} rota(s) nova(s) e {n(s.alteradas)} alterada(s) passam a valer, e as versões atuais ficam guardadas.</>}
             </p>
             <div className="flex flex-wrap gap-3">
-              {isRoutes && b.issues.erro === 0 && (
+              {b.issues.erro === 0 && (
                 <form action={aplicarEnvio}><input type="hidden" name="id" value={b.id} /><Button type="submit">Aplicar envio</Button></form>
               )}
               <form action={descartarEnvio}><input type="hidden" name="id" value={b.id} /><Button type="submit" variant="secondary">Descartar envio</Button></form>
@@ -120,13 +140,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <p className="m-0 text-sm">
               {isRoutes && s.aplicado
                 ? `Aplicado: ${n(s.aplicado.novas)} nova(s), ${n(s.aplicado.alteradas)} alterada(s), ${n(s.aplicado.iguais)} sem mudança.`
-                : 'Este envio está valendo.'}
+                : isProducers && s.created !== undefined
+                  ? `Aplicado: ${n(s.created)} novo(s), ${n(s.updated)} alterado(s), ${n(s.unchanged)} sem mudança.`
+                  : 'Este envio está valendo.'}
             </p>
             <div className="flex flex-wrap items-start gap-3">
               {isRoutes && <LinkButton href="/rotas" variant="secondary">Ver as rotas</LinkButton>}
+              {isProducers && <LinkButton href="/produtores" variant="secondary">Ver os produtores</LinkButton>}
               <details className="max-w-prose rounded-md border border-border p-3 text-sm">
                 <summary className="min-h-touch cursor-pointer font-semibold leading-[var(--touch,2.75rem)]">Arquivar este envio…</summary>
-                <p className="mt-2">As rotas deste envio deixam de valer e cada uma volta à versão anterior (se houver). Nada é apagado e dá para restaurar depois.</p>
+                <p className="mt-2">{isProducers ? 'Os produtores e coordenadas deste envio deixam de valer e cada um volta ao estado anterior (se houver).' : 'As rotas deste envio deixam de valer e cada uma volta à versão anterior (se houver).'} Nada é apagado e dá para restaurar depois.</p>
                 <form action={arquivarEnvio}><input type="hidden" name="id" value={b.id} /><Button type="submit" variant="danger">Arquivar envio</Button></form>
               </details>
             </div>
@@ -134,7 +157,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
         {b.status === 'arquivado' && (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm">Este envio está arquivado: suas rotas não estão valendo. Restaurar traz de volta as versões dele.</p>
+            <p className="m-0 text-sm">Este envio está arquivado: {isProducers ? 'seus produtores' : 'suas rotas'} não estão valendo. Restaurar traz de volta as versões dele.</p>
             <form action={restaurarEnvio}><input type="hidden" name="id" value={b.id} /><Button type="submit">Restaurar envio</Button></form>
           </div>
         )}

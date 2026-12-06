@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql } from '@/lib/db';
-import { BatchError, createRouteBatch } from '@/lib/import/batches';
+import { BatchError, createBatch } from '@/lib/import/batches';
 import { MAX_UPLOAD_BYTES, unpackUpload, UploadError } from '@/lib/import/upload';
 import { getPanelUser, sameOrigin } from '@/lib/panel';
 
@@ -32,7 +32,13 @@ export async function POST(req: Request) {
 
   try {
     const { kmls, raw } = unpackUpload(filename, body, { gzip: req.headers.get('x-encoding') === 'gzip' });
-    const { id } = await createRouteBatch(getSql(), { filename, kmls, raw, uploadedBy: user.id });
+    // data dos dados: só vale para produtores (o KML não traz); vazio ou inválido = hoje
+    const d = req.headers.get('x-data-date') ?? '';
+    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00-03:00`) : undefined;
+    if (asOf && (Number.isNaN(asOf.getTime()) || asOf.getTime() > Date.now() + 86_400_000)) {
+      return NextResponse.json({ erro: 'A data dos dados não pode ser no futuro.' }, { status: 400 });
+    }
+    const { id } = await createBatch(getSql(), { filename, kmls, raw, uploadedBy: user.id, ...(asOf ? { dataAsOf: asOf } : {}) });
     return NextResponse.json({ id });
   } catch (e) {
     if (e instanceof BatchError) return NextResponse.json({ erro: e.message, id: e.batchId }, { status: 409 });

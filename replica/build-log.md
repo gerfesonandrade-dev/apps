@@ -147,3 +147,18 @@ Verificação: 200 testes com banco (regras, leitura da auditoria nas duas camad
 `/config` (S13, só administrador) edita cinco ajustes guardados em `app_settings`: sessão do PIN (padrão 30 min), erros antes do bloqueio (5), tempo de bloqueio (15 min), resultados por página (8) e buscas por minuto por pessoa (30). Cada um tem faixa (ex.: página de 3 a 20); o servidor valida tudo e, se um campo falhar, **nada é salvo** (sem corrigir em silêncio). O bot lê os ajustes a cada mensagem (uma consulta pequena), então a mudança vale na hora, sem reiniciar. Sem ajuste salvo vale o padrão. A auditoria registra só o que mudou de fato (`busca.pagina: 8 → 12`); salvar sem mudança não registra. Ficam de fora, de propósito: sessão do painel (8 h) e prazo do link (5 min). A chave `dados.reindexar_min` do seed não é usada e não aparece.
 
 Verificação: 215 testes com banco, typecheck, build, axe 0 violações (1280 e 390 px), e fluxo real no Postgres: salvar, valor inválido (nada salvo, mensagem com o campo) e a auditoria.
+
+## Importar produtores pelo painel e limpeza de envios (2026-12-06)
+
+A tela **Enviar** agora aceita KMLs de produtores (ZIP com os arquivos, até 5.000 KMLs e 4 MB) além do KML de rotas, e reconhece o tipo sozinha: se o arquivo tem rotas, é de rotas (um KML de rotas também tem pontos, por isso rotas são testadas primeiro); senão, se tem produtores, é de produtores. Mesmo fluxo das rotas: **conferir** (nada muda) → **aplicar** (uma transação) → arquivar/restaurar.
+
+A conferência de produtores mostra: produtores no arquivo, novos, alterados, sem mudança, coordenadas novas (e quantas fora da faixa) e apagados a pedido do titular (pulados). Cada código conta uma vez; o código repetido no arquivo só traz outra coordenada. A conferência e a aplicação usam as mesmas regras (`changed`, mesma ordem), e um teste garante que os números batem. Como o KML não traz a data dos dados, a tela pede a **data dos dados** (padrão hoje; futuro é recusado) e ela vira o "Dados de…" no bot e no painel.
+
+O núcleo da aplicação (`applyProducersTx`) agora é reaproveitado pelo script de servidor e pelo painel; `record` decide quem grava mudanças e avisos (o painel já gravou na conferência, sem duplicar). CPF continua sendo descartado na leitura e o arquivo guardado é apagado ao aplicar.
+
+**Limpeza:** o cron diário apaga envio parado (enviado, conferindo, conferido, falhou) há mais de 7 dias, com o arquivo guardado, que pode ter CPF; registra `importacao.expirar` na auditoria. Envio aplicado nunca é apagado.
+
+Dois defeitos achados: empurrar um ZIP com mais de ~1.800 arquivos pequenos de uma vez estourava a pilha do fflate (virava "ZIP corrompido"); agora é empurrado em pedaços de 64 KB, e o limite subiu de 50 para 5.000 arquivos, testado nos dois lados do limite. E o seletor de arquivo da tela de envio tinha `min-h-8` (64 px nesta escala), como o `Button` sm.
+
+Verificação: 224 testes com banco (conferir, números batem com aplicar, data dos dados, mesmo arquivo duas vezes, mudança de nome, arquivar e restaurar, LGPD, CPF fora das tabelas, limpeza), typecheck, build, e fluxo real no navegador: enviar o ZIP, conferir, aplicar, reenviar (recusado); axe sem violações.
+**Risco aberto:** o formato real do KML de produtores em ZIP (nomes dos arquivos, quantidade) não foi visto aqui; testado com as fixtures fictícias de 30 arquivos.

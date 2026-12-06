@@ -26,12 +26,12 @@ export default async function Page() {
           <Card title="Como funciona" id="como">
             <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm">
               <li><b>Enviar.</b> O arquivo é lido e comparado com o que está valendo. Nada muda ainda.</li>
-              <li><b>Conferir.</b> Você vê as rotas novas, alteradas e ausentes, e os avisos (por exemplo, coordenada fora da faixa).</li>
-              <li><b>Aplicar.</b> Só então as rotas novas passam a valer no painel e no bot. Dá para arquivar o envio depois e voltar à versão anterior.</li>
+              <li><b>Conferir.</b> Você vê o que é novo, alterado ou ausente, e os avisos (por exemplo, coordenada fora da faixa).</li>
+              <li><b>Aplicar.</b> Só então o envio passa a valer no painel e no bot. Dá para arquivar o envio depois e voltar à versão anterior.</li>
             </ol>
             <p className="mb-0 mt-4 text-sm text-text-muted">
-              Rotas que não vierem no arquivo continuam como estão: nada é apagado. Por enquanto o painel importa só rotas; produtores entram pelo comando de importação no servidor.
-              Importe os produtores antes, para as paradas ligarem à ficha.
+              Rotas e produtores que não vierem no arquivo continuam como estão: nada é apagado. Envie os produtores antes das rotas, para as paradas ligarem à ficha.
+              CPF não é lido: os dados do produtor entram sem ele.
             </p>
           </Card>
         </div>

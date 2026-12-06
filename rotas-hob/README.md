@@ -48,7 +48,9 @@ Com `DATABASE_URL` configurado, o administrador usa **Enviar** (`/importar`) e *
 2. confere: rotas novas, alteradas, ausentes e avisos. **Nada vigente muda ainda**;
 3. aplica (uma transação; a rota nova vale na hora) ou descarta. Dá para arquivar e restaurar um envio aplicado.
 
-Importe os **produtores antes** (`npm run import:produtores`): as paradas só ligam à ficha se o produtor já existe.
+Importe os **produtores antes**: as paradas só ligam à ficha se o produtor já existe. Isso também se faz pelo painel
+(envie o ZIP com os KMLs de produtores; o painel reconhece sozinho se é de rotas ou de produtores) ou, no servidor, com
+`npm run import:produtores`. Envio que ninguém aplica nem descarta é apagado pela limpeza diária depois de 7 dias.
 O arquivo enviado fica guardado só até aplicar ou descartar (tabela `import_files`); o KML de cada rota
 fica em `route_versions.kml_xml`. Rotas que não vêm num envio continuam como estão.
 

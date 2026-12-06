@@ -8,6 +8,8 @@ export const AUDIT_LABEL: Record<string, string> = {
   'importacao.arquivar': 'Arquivou o envio',
   'importacao.restaurar': 'Restaurou o envio',
   'importacao.descartar': 'Descartou o envio',
+  'importacao.expirar': 'Apagou envios não aplicados com mais de 7 dias',
+  'importacao.conferir': 'Enviou e conferiu o envio',
   'rota.baixar_kml': 'Baixou o KML da rota',
   'produtor.apagar': 'Apagou um produtor (a pedido do titular)',
   'config.salvar': 'Salvou as configurações',

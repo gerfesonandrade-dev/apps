@@ -17,7 +17,7 @@ export class UploadError extends Error {
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 /** Máximo depois de descompactar (gzip ou ZIP). */
 export const MAX_UNPACKED_BYTES = 3 * MAX_KML_BYTES;
-export const MAX_ZIP_ENTRIES = 50;
+export const MAX_ZIP_ENTRIES = 5000;
 
 const isZip = (b: Uint8Array) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5) && (b[3] === 4 || b[3] === 6);
 const isGzip = (b: Uint8Array) => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
@@ -56,7 +56,12 @@ function unzipKmls(bytes: Uint8Array): UnpackedKml[] {
   uz.register(UnzipInflate);
   uz.register(UnzipPassThrough);
   try {
-    uz.push(bytes, true);
+    // Em pedaços: empurrar o ZIP inteiro de uma vez estoura a pilha da biblioteca com milhares de arquivos pequenos.
+    const CHUNK = 64 * 1024;
+    for (let off = 0; off < bytes.length; off += CHUNK) {
+      uz.push(bytes.subarray(off, Math.min(off + CHUNK, bytes.length)), off + CHUNK >= bytes.length);
+      if (failure) break;
+    }
   } catch {
     throw new UploadError('O ZIP está corrompido.');
   }

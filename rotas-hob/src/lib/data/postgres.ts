@@ -366,7 +366,17 @@ export class PostgresData implements DataLayer {
     const [t] = await this.sql<Row[]>`with d as (delete from callback_tokens where expires_at < now() returning 1) select count(*) as n from d`;
     const [s] = await this.sql<Row[]>`with d as (delete from panel_sessions where expires_at < now() returning 1) select count(*) as n from d`;
     const [l] = await this.sql<Row[]>`with d as (delete from search_log where created_at < now() - interval '90 days' returning 1) select count(*) as n from d`;
-    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n) };
+    // Envio que ninguém aplicou nem descartou: o arquivo guardado pode ter dado pessoal (CPF em KML de produtor).
+    // Apagar o lote leva junto o arquivo, os avisos e as mudanças (cascata). Lote aplicado nunca entra aqui.
+    const [b] = await this.sql<Row[]>`
+      with d as (
+        delete from import_batches
+        where status in ('enviado','conferindo','conferido','falhou') and created_at < now() - interval '7 days'
+        returning 1
+      ) select count(*) as n from d`;
+    const uploads = Number(b!.n);
+    if (uploads > 0) await this.audit(null, 'importacao.expirar', 'import_batches', undefined, { envios: uploads });
+    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n), uploads };
   }
 
   // ---- auditoria

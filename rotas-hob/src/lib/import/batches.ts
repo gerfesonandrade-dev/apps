@@ -7,7 +7,9 @@
 import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 import type { ParseIssue } from '../data/types';
+import { parseProducerKml } from '../kml/producer';
 import { parseRoutesKml } from '../kml/routes';
+import { applyProducersTx, planProducers } from './producers';
 import { applyRoutes, planRoutes, type ChangeRow } from './routes';
 import { unpackUpload, UploadError, type UnpackedKml } from './upload';
 
@@ -105,11 +107,21 @@ async function insertIssuesAndChanges(tx: Sql, batchId: string, issues: ParseIss
   }
 }
 
-/** Lê e confere um envio de rotas. Devolve o id do lote "conferido". */
-export async function createRouteBatch(
-  sql: Sql,
-  input: { filename: string; kmls: UnpackedKml[]; raw: Uint8Array; uploadedBy: string | null },
-): Promise<{ id: string }> {
+export interface BatchInput {
+  filename: string;
+  kmls: UnpackedKml[];
+  raw: Uint8Array;
+  uploadedBy: string | null;
+  /** data dos dados (só para produtores; o arquivo não traz). Padrão: agora. */
+  dataAsOf?: Date;
+}
+
+/**
+ * Lê e confere um envio. Se o arquivo tem rotas, é um envio de rotas; senão, se tem produtores,
+ * é de produtores (um KML de rotas também tem pontos, por isso rotas são testadas primeiro).
+ * Devolve o id do lote "conferido".
+ */
+export async function createBatch(sql: Sql, input: BatchInput): Promise<{ id: string }> {
   const sha = createHash('sha256').update(input.raw).digest('hex');
   const [dup] = await sql<Row[]>`select id, status from import_batches where sha256 = ${sha} and status in ('conferido','aplicado')`;
   if (dup) {
@@ -122,14 +134,7 @@ export async function createRouteBatch(
   } catch (e) {
     throw new UploadError(`O KML não pôde ser lido: ${(e as Error).message}`);
   }
-  if (!parsed.routes.length) {
-    const looksLikeProducers = input.kmls.some((k) => /<Placemark[\s>][\s\S]{0,400}?<name>\s*\d{6,12}\s*-/.test(k.xml));
-    throw new UploadError(
-      looksLikeProducers
-        ? 'Este arquivo parece ser de produtores, não de rotas. A importação de produtores pelo painel ainda não existe; use o comando de importação no servidor.'
-        : 'Não encontrei nenhuma rota neste arquivo. Cada rota precisa ser uma pasta com o nome começando pelo código (por exemplo "55001 D - …").',
-    );
-  }
+  if (!parsed.routes.length) return createProducersBatch(sql, input, sha);
 
   const plan = await planRoutes(sql, parsed.routes);
   const issues: ParseIssue[] = [...parsed.issues, ...plan.issues];
@@ -156,29 +161,78 @@ export async function createRouteBatch(
   }) as Promise<{ id: string }>;
 }
 
+async function createProducersBatch(sql: Sql, input: BatchInput, sha: string): Promise<{ id: string }> {
+  const producers: ReturnType<typeof parseProducerKml>['producers'] = [];
+  let ignorados = 0;
+  try {
+    for (const k of input.kmls) {
+      const r = parseProducerKml(k.xml);
+      producers.push(...r.producers);
+      ignorados += r.skipped.length;
+    }
+  } catch (e) {
+    throw new UploadError(`O KML não pôde ser lido: ${(e as Error).message}`);
+  }
+  if (!producers.length) {
+    throw new UploadError(
+      'Não encontrei rotas nem produtores neste arquivo. Rota é uma pasta com o nome começando pelo código (por exemplo "55001 D - …"); produtor é um ponto com o nome "CÓDIGO - NOME".',
+    );
+  }
+  const dataAsOf = input.dataAsOf ?? new Date();
+  const plan = await planProducers(sql, producers, ignorados);
+  const count = (s: ParseIssue['severity']) => plan.issues.filter((i) => i.severity === s).length;
+  const summary = { ...plan.summary, dataAsOf: dataAsOf.toISOString(), avisos: count('aviso'), erros: count('erro') };
+
+  return sql.begin(async (tx) => {
+    const [b] = await tx<Row[]>`
+      insert into import_batches (kind, status, original_filename, storage_path, sha256, size_bytes, file_count, summary, uploaded_by)
+      values ('produtores', 'conferido', ${input.filename}, 'db:import_files', ${sha}, ${Math.max(input.raw.length, 1)}, ${input.kmls.length}, ${tx.json(summary as never)}, ${input.uploadedBy})
+      returning id`;
+    const id: string = b!.id;
+    await tx`insert into import_files (batch_id, content) values (${id}, ${Buffer.from(input.raw)})`;
+    await insertIssuesAndChanges(tx as unknown as Sql, id, plan.issues, plan.changes);
+    await tx`insert into audit_log (actor_id, action, entity, entity_id, meta)
+      values (${input.uploadedBy}, 'importacao.conferir', 'import_batches', ${id}, ${tx.json(summary as never)})`;
+    return { id };
+  }) as Promise<{ id: string }>;
+}
+
+/** Nome antigo, de quando só havia envio de rotas. */
+export const createRouteBatch = createBatch;
+
 /** Aplica um lote conferido. Tudo ou nada: se algo falha, nada muda. */
 export async function applyBatch(sql: Sql, id: string, actorId: string | null): Promise<Record<string, number>> {
   if (!isUuid(id)) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
   return sql.begin(async (tx) => {
-    const [b] = await tx<Row[]>`select id, status, kind, original_filename from import_batches where id = ${id} for update`;
+    const [b] = await tx<Row[]>`select id, status, kind, original_filename, summary from import_batches where id = ${id} for update`;
     if (!b) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
     if (b.status !== 'conferido') throw new BatchError('Só um envio conferido pode ser aplicado.', 'estado', id);
-    if (b.kind !== 'rotas') throw new BatchError('Só envios de rotas podem ser aplicados pelo painel.', 'tipo', id);
+    if (b.kind !== 'rotas' && b.kind !== 'produtores') throw new BatchError('Este tipo de envio não pode ser aplicado pelo painel.', 'tipo', id);
     const [errs] = await tx<Row[]>`select count(*) as n from import_issues where batch_id = ${id} and severity = 'erro'`;
     if (Number(errs!.n) > 0) throw new BatchError('O envio tem erros que impedem a aplicação.', 'erros', id);
     const [f] = await tx<Row[]>`select content from import_files where batch_id = ${id}`;
     if (!f) throw new BatchError('O arquivo deste envio não está mais guardado. Envie de novo.', 'arquivo', id);
 
     const { kmls } = unpackUpload(b.original_filename, f.content);
-    const { routes } = parseRoutesKml(kmls.map((k) => k.xml));
-    const res = await applyRoutes(tx as unknown as Sql, id, routes);
+    let res: Record<string, number>;
+    if (b.kind === 'rotas') {
+      const { routes } = parseRoutesKml(kmls.map((k) => k.xml));
+      res = { ...(await applyRoutes(tx as unknown as Sql, id, routes)) };
+    } else {
+      const producers = kmls.flatMap((k) => parseProducerKml(k.xml).producers);
+      const asOf = new Date(String(b.summary?.dataAsOf ?? ''));
+      const { batchId: _omit, ...r } = await applyProducersTx(tx as unknown as Sql, id, producers, {
+        dataAsOf: Number.isNaN(asOf.getTime()) ? new Date() : asOf, record: false,
+      });
+      res = r;
+    }
 
     await tx`delete from import_files where batch_id = ${id}`;
     await tx`update import_batches set status = 'aplicado', applied_at = now(), storage_purged_at = now(),
       summary = summary || ${tx.json({ aplicado: res } as never)}::jsonb where id = ${id}`;
     await tx`insert into audit_log (actor_id, action, entity, entity_id, meta)
       values (${actorId}, 'importacao.aplicar', 'import_batches', ${id}, ${tx.json({ ...res } as never)})`;
-    return { ...res };
+    return res;
   }) as Promise<Record<string, number>>;
 }
 

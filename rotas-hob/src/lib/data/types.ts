@@ -238,8 +238,8 @@ export interface DataLayer {
   getPanelSession(token: string): Promise<AppUser | null>;
   deletePanelSession(token: string): Promise<void>;
 
-  /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo. */
-  cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number }>;
+  /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo, envio não aplicado há mais de 7 dias. */
+  cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number; uploads: number }>;
 
   /** ajustes salvos (só os que passam na validação); o que falta usa o padrão do bot. */
   getSettings(): Promise<Settings>;
