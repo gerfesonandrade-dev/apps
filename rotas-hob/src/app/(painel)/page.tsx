@@ -1,0 +1,32 @@
+import type { Metadata } from 'next';
+import { Alert } from '@/components/ui/Alert';
+import { StatTile } from '@/components/ui/StatTile';
+import { fmtDate, ageInDays, STALE_DAYS } from '@/lib/bot/format';
+import { getData } from '@/lib/data';
+
+export const metadata: Metadata = { title: 'Início' };
+
+export default async function Inicio() {
+  const s = await getData().stats();
+  const age = ageInDays(s.dataAsOf, Date.now());
+  const date = fmtDate(s.dataAsOf);
+  const stale = age !== undefined && age > STALE_DAYS;
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-bold">Início</h1>
+      {date ? (
+        <Alert variant={stale ? 'warning' : 'info'} title={stale ? `Dados com ${age} dias.` : `Dados de ${date}.`}>
+          {stale ? 'Envie um novo export do SmartQuestion.' : 'Último envio aplicado.'}
+        </Alert>
+      ) : (
+        <Alert variant="warning" title="Ainda não há dados.">Envie o primeiro arquivo de produtores ou rotas.</Alert>
+      )}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Produtores ativos" value={String(s.producers)} detail={`${s.producersWithoutValidLocation} sem coordenada válida`} />
+        <StatTile label="Rotas vigentes" value={s.routes ? String(s.routes) : '—'} detail={s.routes ? undefined : 'rotas chegam no marco M2'} />
+        <StatTile label="Último envio" value={date ?? '—'} />
+        <StatTile label="Idade dos dados" value={age === undefined ? '—' : age === 0 ? 'hoje' : `${age} ${age === 1 ? 'dia' : 'dias'}`} detail={stale ? 'desatualizado' : 'atualizado'} />
+      </div>
+    </>
+  );
+}

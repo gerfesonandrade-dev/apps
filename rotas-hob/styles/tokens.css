@@ -1,0 +1,139 @@
+/* GERADO por build_tokens.py. Não edite à mão. */
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #f3f6f5;
+  --color-surface-raised: #ffffff;
+  --color-border: #d9e1de;
+  --color-border-input: #6a7773;
+  --color-text: #101a19;
+  --color-text-muted: #4a5956;
+  --color-accent: #0a6b68;
+  --color-accent-hover: #07514f;
+  --color-on-accent: #ffffff;
+  --color-accent-subtle: #def1ef;
+  --color-on-accent-subtle: #064745;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-danger-subtle: #fde8e6;
+  --color-on-danger-subtle: #7a1812;
+  --color-success: #17703f;
+  --color-success-subtle: #dff3e7;
+  --color-on-success-subtle: #0f4d2b;
+  --color-warning: #9a5b00;
+  --color-warning-subtle: #fff1d0;
+  --color-on-warning-subtle: #6b3f00;
+  --color-focus-ring: #1a5fd6;
+  --color-map-route: #0a6b68;
+  --color-map-stop: #1f4fb8;
+  --color-map-support: #8a4b00;
+  --color-map-invalid: #b3261e;
+  --color-on-map-marker: #ffffff;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs-size: 12px; --text-xs-line: 16px; --text-xs-weight: 500;
+  --text-sm-size: 14px; --text-sm-line: 20px; --text-sm-weight: 400;
+  --text-base-size: 16px; --text-base-line: 24px; --text-base-weight: 400;
+  --text-lg-size: 20px; --text-lg-line: 28px; --text-lg-weight: 600;
+  --text-xl-size: 28px; --text-xl-line: 34px; --text-xl-weight: 700;
+  --text-display-size: 40px; --text-display-line: 44px; --text-display-weight: 700;
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.10);
+  --shadow-pop: 0 12px 32px rgba(16,24,40,.16);
+  --layout-content-max: 1200px;
+  --layout-sidebar: 240px;
+  --layout-sidebar-collapsed: 64px;
+  --layout-header: 56px;
+  --layout-touch-min: 44px;
+  --layout-bp-sm: 640px;
+  --layout-bp-md: 768px;
+  --layout-bp-lg: 1024px;
+  --layout-bp-xl: 1280px;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f1716;
+    --color-surface: #172220;
+    --color-surface-raised: #1e2d2b;
+    --color-border: #2b3d3a;
+    --color-border-input: #7f918d;
+    --color-text: #eaf2f0;
+    --color-text-muted: #a5b5b1;
+    --color-accent: #4cc4be;
+    --color-accent-hover: #7ad8d3;
+    --color-on-accent: #062321;
+    --color-accent-subtle: #123a38;
+    --color-on-accent-subtle: #bff0ec;
+    --color-danger: #ff8a80;
+    --color-on-danger: #3b0a07;
+    --color-danger-subtle: #3d1714;
+    --color-on-danger-subtle: #ffc9c4;
+    --color-success: #5fd68e;
+    --color-success-subtle: #11331f;
+    --color-on-success-subtle: #bff0d3;
+    --color-warning: #f5b94a;
+    --color-warning-subtle: #3a2a08;
+    --color-on-warning-subtle: #ffe2a3;
+    --color-focus-ring: #7aa7ff;
+    --color-map-route: #4cc4be;
+    --color-map-stop: #8fb2ff;
+    --color-map-support: #f0a050;
+    --color-map-invalid: #ff8a80;
+    --color-on-map-marker: #0f1716;
+    color-scheme: dark;
+  }
+}
+[data-theme="dark"] {
+  --color-bg: #0f1716;
+  --color-surface: #172220;
+  --color-surface-raised: #1e2d2b;
+  --color-border: #2b3d3a;
+  --color-border-input: #7f918d;
+  --color-text: #eaf2f0;
+  --color-text-muted: #a5b5b1;
+  --color-accent: #4cc4be;
+  --color-accent-hover: #7ad8d3;
+  --color-on-accent: #062321;
+  --color-accent-subtle: #123a38;
+  --color-on-accent-subtle: #bff0ec;
+  --color-danger: #ff8a80;
+  --color-on-danger: #3b0a07;
+  --color-danger-subtle: #3d1714;
+  --color-on-danger-subtle: #ffc9c4;
+  --color-success: #5fd68e;
+  --color-success-subtle: #11331f;
+  --color-on-success-subtle: #bff0d3;
+  --color-warning: #f5b94a;
+  --color-warning-subtle: #3a2a08;
+  --color-on-warning-subtle: #ffe2a3;
+  --color-focus-ring: #7aa7ff;
+  --color-map-route: #4cc4be;
+  --color-map-stop: #8fb2ff;
+  --color-map-support: #f0a050;
+  --color-map-invalid: #ff8a80;
+  --color-on-map-marker: #0f1716;
+  color-scheme: dark;
+}
+
+/* Base */
+html { font-family: var(--font-sans); font-size: 16px; color: var(--color-text); background: var(--color-bg); }
+body { margin: 0; line-height: var(--text-base-line); }
+:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

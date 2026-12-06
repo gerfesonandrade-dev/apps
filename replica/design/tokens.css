@@ -28,7 +28,7 @@
   --color-map-support: #8a4b00;
   --color-map-invalid: #b3261e;
   --color-on-map-marker: #ffffff;
-  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --text-xs-size: 12px; --text-xs-line: 16px; --text-xs-weight: 500;
   --text-sm-size: 14px; --text-sm-line: 20px; --text-sm-weight: 400;
