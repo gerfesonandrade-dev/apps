@@ -168,3 +168,11 @@ Verificação: 224 testes com banco (conferir, números batem com aplicar, data 
 A ficha da rota (`/rotas/[id]`) ganhou a seção **Histórico de versões**: cada envio que trouxe o KML da rota diferente criou uma versão. A tabela mostra quando foi enviada, a situação (vigente, anterior ou de envio arquivado), a data planejada, a distância, as paradas e, para administrador, o link para o envio. Arquivar um envio mantém a versão dele na lista, marcada, e a anterior volta a ser a vigente. Dado novo na camada de dados: `listRouteVersions` (Postgres e memória, esta só com a vigente), coberto no contrato das duas camadas e no teste com dois envios reais (arquivar e restaurar).
 
 Verificação: 227 testes com banco, typecheck, build, axe sem violações, e fluxo no navegador com dois envios reais da mesma rota (uma parada a menos no segundo).
+
+## QA geral (/replica-test) (2026-12-06)
+
+Plano em `replica/test-plan.md` (fluxos F01 a F07 do recon, mais transversais) e bugs em `replica/bugs.md`. Novo: `rotas-hob/e2e/` com uma suíte Playwright (27 casos) que roda contra o servidor de verdade com Postgres: acesso e permissões (sem sessão, vencida, revogada, cookie com lixo, perfil consulta, Origin), **vazamento na resposta bruta** (o Next redireciona no cliente depois de já ter começado a transmitir, então conferi que o corpo não traz dado), envio e conferência de produtores e rotas, arquivos inválidos e grandes, duas abas e duplo clique no Aplicar, XSS no nome de produtor (busca, ficha e mapa), usuários, configurações (inclusive só por teclado), mapas, busca com entradas hostis, axe em todas as telas, rolagem horizontal a 390 px e erro de console ou 5xx. `npm run e2e:seed` prepara o banco; `npm run e2e` roda.
+
+Resultado: 231 testes vitest e 27 e2e passando. Bugs: 1 novo achado pelo e2e (404 padrão em inglês e sem estilo, S3, corrigido) e 4 achados antes e registrados (memória devolvia referência, botão sm de 64 px, ZIP com milhares de arquivos, linhas trocadas no features.csv). Um furo do plano: o segredo do webhook do Telegram não tinha teste; agora tem. Nenhum S1 ou S2 aberto.
+
+Não testado, por depender do que o ambiente não tem: Telegram real, Supabase real com RLS, tiles do OpenStreetMap, leitor de tela, rede lenta, KML real de rotas e de produtores.

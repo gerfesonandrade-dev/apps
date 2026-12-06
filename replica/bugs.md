@@ -1,0 +1,89 @@
+# Bugs: ROTAS HOB
+
+Só o que foi reproduzido. Gravidade: S1 perda de dado ou furo de segurança; S2 função quebrada sem contorno; S3 quebrado com contorno ou visivelmente errado; S4 cosmético.
+**Nenhum S1 aberto. Nenhum bug aberto.**
+
+### BUG-001: 404 padrão do Next, em inglês e sem estilo, em rota e envio inexistentes
+
+- Severity: S3
+- Flow / case: transversal / TX-N2
+- Screen: qualquer endereço com id que não existe (`/rotas/xxxx`, `/importar/xxxx`, `/rotas/xxxx/mapa`) e endereço que não existe
+- Build: dd8be70  Browser / device: Chromium 1280 px
+
+Steps
+1. Entrar no painel como administrador.
+2. Abrir `/rotas/xxxx`.
+
+Expected: tela em português, no estilo do painel, com saída para o início (como `/produtores/xxxx` já tinha).
+Actual: "404 | This page could not be found." do Next, em inglês, sem o estilo.
+Evidence: e2e AC-N6 falhava com o texto da página.
+Suspected cause: só `produtores/[id]` tinha `not-found.tsx`.
+Status: fixed (teste e2e escrito antes; `not-found.tsx` no grupo do painel e na raiz)
+
+### BUG-002: camada de memória devolvia o objeto de usuário armazenado
+
+- Severity: S3 (só a camada de memória, usada em teste e prévia; o Postgres não tinha)
+- Flow / case: F05 / F05-N1
+- Screen: Usuários
+- Build: 5dfcab8^  Browser / device: vitest
+
+Steps
+1. `getUser(id)` e depois `setUserStatus(id, status, novoPerfil)`.
+2. Ler o `role` do objeto obtido no passo 1.
+
+Expected: o objeto lido antes continua com o perfil antigo.
+Actual: o objeto lido antes já vinha com o perfil novo, e a auditoria gravava "de: admin, para: admin".
+Evidence: tests/admin.test.ts "muda o perfil e audita de/para" falhou antes da correção.
+Suspected cause: `getUser`, `listUsers`, `createUser` e `setUserStatus` devolviam a referência guardada.
+Status: fixed in 0412b14 (devolvem cópias)
+
+### BUG-003: Button tamanho sm e seletor de arquivo com 64 px de altura
+
+- Severity: S4
+- Flow / case: transversal
+- Screen: Usuários (botões de ação), Enviar (seletor de arquivo)
+- Build: d4af8cd  Browser / device: Chromium 1280 e 390 px
+
+Steps
+1. Abrir Usuários com `Button size="sm"`.
+
+Expected: botão compacto.
+Actual: botão com 64 px de altura, esticando a linha.
+Evidence: captura de tela; estilo computado.
+Suspected cause: nesta escala de espaçamento `min-h-8` vale `--space-8` (64 px).
+Status: fixed in 0412b14 (Button) e ecc384c (seletor de arquivo)
+
+### BUG-004: ZIP com mais de ~1.800 arquivos pequenos virava "ZIP corrompido"
+
+- Severity: S2 (bloquearia o envio real de produtores, que são um KML por produtor)
+- Flow / case: F06 / F06-E3
+- Screen: Enviar
+- Build: antes de ecc384c  Browser / device: vitest
+
+Steps
+1. Montar um ZIP com 2.000 KMLs pequenos e passar a `unpackUpload`.
+
+Expected: lê os 2.000 arquivos.
+Actual: "O ZIP está corrompido." (estouro de pilha da biblioteca ao empurrar tudo de uma vez).
+Evidence: diagnóstico com 1.000 e 1.500 (ok) e 2.000 a 8.000 (falha) antes da correção; depois 5.000 ok e 5.001 recusado.
+Suspected cause: `Unzip.push` do ZIP inteiro numa chamada, com recursão por arquivo.
+Status: fixed in ecc384c (pedaços de 64 KB; limite de 50 para 5.000 arquivos, testado nos dois lados)
+
+### BUG-005: linhas F-046 e F-048 do features.csv trocadas
+
+- Severity: S4
+- Flow / case: documentação
+- Screen: nenhuma
+- Build: d4af8cd
+
+Expected: Mapa geral (F-048) feito; Auditoria (F-046) ainda pendente naquele momento.
+Actual: o texto "feito" foi para a linha da Auditoria.
+Suspected cause: substituição de texto pegou a primeira ocorrência de "marco M3 a M5".
+Status: fixed in 0412b14
+
+## A conferir (não reproduzido)
+
+- Aviso de hidratação sobre `caret-color` nas capturas do Playwright: parece artefato do navegador automatizado, não aparece no console dos casos e2e.
+- Os tiles do OpenStreetMap não carregam neste ambiente (sem internet); o fundo ficou cinza nas capturas. Conferir no navegador real.
+- O Next devolve status 200 (e não 404) nas páginas de "não encontrado" dentro do painel, porque a página já começou a transmitir. A tela é a certa; só o código HTTP difere. Sem efeito para quem usa; relevante só para robôs.
+- Formato real dos KML de rotas e de produtores (nomes dos arquivos, quantidade, distância, tipo dos apoios): nunca esteve neste ambiente.

@@ -10,6 +10,8 @@
     "tokens": "node scripts/sync-tokens.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "e2e": "node e2e/painel.e2e.cjs",
+    "e2e:seed": "tsx e2e/seed.mts",
     "migrate": "node scripts/migrate.mjs",
     "import:produtores": "tsx scripts/import-producers.mts",
     "seed": "tsx scripts/build-seed.ts"

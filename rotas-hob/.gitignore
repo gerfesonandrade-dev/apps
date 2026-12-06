@@ -5,3 +5,5 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .local-data/
+e2e/.sessions.json
+e2e/artifacts/

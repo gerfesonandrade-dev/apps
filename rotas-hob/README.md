@@ -54,6 +54,9 @@ Importe os **produtores antes**: as paradas só ligam à ficha se o produtor já
 O arquivo enviado fica guardado só até aplicar ou descartar (tabela `import_files`); o KML de cada rota
 fica em `route_versions.kml_xml`. Rotas que não vêm num envio continuam como estão.
 
+Testes: `npm test` (vitest) e `npm run e2e` (Playwright contra o servidor real; ver `e2e/painel.e2e.cjs` para preparar o banco e o servidor).
+O plano está em `../replica/test-plan.md` e os bugs em `../replica/bugs.md`.
+
 Mapas: `/rotas/[id]/mapa` (trajeto e paradas) e `/mapa` (todos os produtores, com rota à escolha), em
 Leaflet com tiles do OpenStreetMap. Só coordenadas válidas são desenhadas.
 
