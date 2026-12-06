@@ -299,6 +299,7 @@ describe('administração de usuários', () => {
     expect(h.last()).toBe('Esse comando é só para administradores.');
     await h.say(1, '/revogar 2');
     expect(h.last()).toContain('revogado');
+    expect(h.data.auditLog.some((x) => x.action === 'usuario.revogar' && x.meta.via === 'bot')).toBe(true);
     await h.say(2, '1200000001');
     expect(h.last()).toBe('🔒 Seu acesso foi encerrado. Fale com o administrador.');
     await h.say(1, '/revogar 1');

@@ -21,13 +21,13 @@ Dados reais nunca entram no repositório.
 | S03 | Enviar | parcial | só a rota e o texto "em construção" |
 | S04 | Conferência | parcial | idem |
 | S05 | Envios | parcial | idem |
-| S06 | Usuários | parcial | idem |
+| S06 | Usuários | feito | autorizar, revogar, perfil e zerar PIN, com as regras de proteção |
 | S07 | Produtores (lista, busca, ficha) | feito | falta o botão de apagar (M3). Estados: vazio, carregando, erro, não encontrado, nome longo, 390 e 1440 px |
 | S08 | Rotas | parcial | em construção (M2) |
 | S09 | Rota | parcial | em construção (M2) |
 | S10 | Rota no mapa | feito | trajeto, paradas numeradas e aviso de paradas fora do mapa |
 | S11 | Mapa geral | feito | pontos de produtores e rota destacada à escolha |
-| S12 | Auditoria | parcial | em construção (M4) |
+| S12 | Auditoria | feito | lista paginada, filtro por grupo, nome de quem fez |
 | S13 | Configurações | parcial | em construção (M5) |
 
 **Telas:** 3 feitas (S02, S07 lista, S07 ficha) e 11 em esqueleto, de 14 rotas de página.
@@ -131,3 +131,13 @@ Fora desta rodada: comando `rota` do bot, mapa, histórico de versões na tela, 
 Leaflet com tiles do OpenStreetMap (atribuição visível, sem chave). Popups montados com DOM e `textContent`, nunca HTML em texto. Dados novos: `RouteDetail.track` e `listMapPoints()` na camada de dados (memória e Postgres, com `ST_AsText` do trajeto), cobertos pelo teste de contrato.
 
 Verificação: testes de contrato, typecheck, build, axe 0 violações nas telas de mapa (1280 e 390 px), sem erro de console. Os tiles do OSM não carregam no sandbox (sem internet): conferir no navegador real. Para volume alto de uso, trocar por provedor de tiles próprio (a política do OSM não é para tráfego pesado).
+
+## Usuários e Auditoria (2026-12-06)
+
+**Usuários (S06, só administrador):** lista com situação, perfil e se o PIN está definido; ações por linha: autorizar (ou autorizar de novo), tornar administrador, passar para consulta, zerar PIN e revogar. Regras em `src/lib/admin/users.ts`: ninguém revoga nem rebaixa a si mesmo, e nunca sobra o painel sem administrador ativo. Revogar e zerar PIN encerram as sessões do painel da pessoa. O resultado volta na URL como código (`?r=`), nunca texto livre.
+
+**Auditoria (S12, só administrador):** registros do mais recente ao mais antigo, com o nome de quem fez, rótulo legível, link para o envio ou a rota quando existe e detalhes simples (só valores curtos). Filtro por grupo (usuários, envios, rotas, produtores, acesso ao painel) e paginação de 30. Os comandos `/autorizar` e `/revogar` do bot agora também deixam registro (`via: bot`).
+
+Dois defeitos achados no caminho e corrigidos: a camada de memória devolvia o próprio objeto do usuário (uma mudança alterava quem já tinha lido o dado antes; o Postgres não tinha esse problema) e o `Button` de tamanho `sm` virava 64px de altura, porque nesta escala `min-h-8` vale `--space-8`. Também corrigi a linha F-046/F-048 do features.csv, que o commit dos mapas tinha trocado de lugar.
+
+Verificação: 200 testes com banco (regras, leitura da auditoria nas duas camadas, bot), typecheck, build, axe 0 violações e sem rolagem horizontal em 1280 e 390 px, e fluxo real contra Postgres: autorizar, mudar perfil, zerar PIN, revogar, e a trilha mostrando cada passo. Ainda não registra na auditoria: troca de PIN pelo bot e saída do painel.

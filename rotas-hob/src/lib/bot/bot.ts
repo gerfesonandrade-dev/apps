@@ -333,7 +333,8 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
   });
 
   bot.command('autorizar', async (ctx) => {
-    if (!(await adminGate(ctx))) return;
+    const admin = await adminGate(ctx);
+    if (!admin) return;
     const id = Number(ctx.match.trim());
     if (!Number.isSafeInteger(id) || id <= 0) {
       await reply(ctx, 'Use: /autorizar ID (o ID aparece em /meuid).');
@@ -345,6 +346,7 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     } else {
       await data.setUserStatus(u.id, 'ativo');
     }
+    await data.audit(admin.id, 'usuario.autorizar', 'app_users', u.id, { via: 'bot' });
     try {
       await bot.api.sendMessage(id, M.accessGranted, HTML);
     } catch {
@@ -367,6 +369,7 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
       return;
     }
     await data.setUserStatus(u.id, 'revogado');
+    await data.audit(admin.id, 'usuario.revogar', 'app_users', u.id, { via: 'bot' });
     await reply(ctx, `✅ Acesso de <code>${id}</code> revogado.`);
   });
 

@@ -3,7 +3,7 @@ import type postgres from 'postgres';
 import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
-  AppUser, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
+  AppUser, AuditEntry, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
   MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, SearchResult, Stats, SupportKind, UserStatus,
 } from './types';
 
@@ -368,6 +368,31 @@ export class PostgresData implements DataLayer {
   }
 
   // ---- auditoria
+  async endPanelSessions(userId: string): Promise<void> {
+    await this.sql`delete from panel_sessions where user_id = ${userId}`;
+  }
+  async listAudit(opts: { prefix?: string; limit?: number; offset?: number } = {}) {
+    const prefix = opts.prefix ?? null;
+    const [c] = await this.sql<Row[]>`
+      select count(*) as n from audit_log
+      where ${prefix}::text is null or action = ${prefix} or action like ${(prefix ?? '') + '.%'}`;
+    const rows = await this.sql<Row[]>`
+      select a.id, a.actor_id, u.display_name as actor_name, a.action, a.entity, a.entity_id, a.meta, a.created_at
+      from audit_log a left join app_users u on u.id = a.actor_id
+      where ${prefix}::text is null or a.action = ${prefix} or a.action like ${(prefix ?? '') + '.%'}
+      order by a.created_at desc, a.id desc
+      limit ${opts.limit ?? 50} offset ${opts.offset ?? 0}`;
+    return {
+      total: Number(c!.n),
+      items: rows.map((r): AuditEntry => ({
+        id: String(r.id), at: new Date(r.created_at as string).getTime(), action: String(r.action), meta: (r.meta ?? {}) as Record<string, unknown>,
+        ...(r.actor_id ? { actorId: String(r.actor_id) } : {}),
+        ...(r.actor_name ? { actorName: String(r.actor_name) } : {}),
+        ...(r.entity ? { entity: String(r.entity) } : {}),
+        ...(r.entity_id ? { entityId: String(r.entity_id) } : {}),
+      })),
+    };
+  }
   async audit(actorId: string | null, action: string, entity?: string, entityId?: string, meta: Record<string, unknown> = {}): Promise<void> {
     await this.sql`
       insert into audit_log (actor_id, action, entity, entity_id, meta)

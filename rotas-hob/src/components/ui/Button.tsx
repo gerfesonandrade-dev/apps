@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger text-on-danger hover:opacity-90',
 };
 const sizes: Record<Size, string> = {
-  sm: 'min-h-8 px-3',
+  sm: 'min-h-[2rem] px-3',
   md: 'min-h-touch px-4',
   lg: 'min-h-[52px] px-5',
 };

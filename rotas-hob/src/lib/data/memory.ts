@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { wrapRouteKml } from '../kml/routes';
 import type {
-  AppUser, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
+  AppUser, AuditEntry, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
   MapPoint, Role, RouteDetail, RouteInput, RouteSummary, SearchResult, Stats, UserStatus,
 } from './types';
 
@@ -31,7 +31,7 @@ export class MemoryData implements DataLayer {
   private searches: { userId: string; at: number }[] = [];
   private loginTokens = new Map<string, { userId: string; expiresAt: number }>();
   private sessions = new Map<string, { userId: string; expiresAt: number }>();
-  readonly auditLog: { actorId: string | null; action: string; entity?: string; entityId?: string; meta: Record<string, unknown> }[] = [];
+  readonly auditLog: { at: number; actorId: string | null; action: string; entity?: string; entityId?: string; meta: Record<string, unknown> }[] = [];
   private seq = 0;
   private now: () => number;
   private dataAsOf?: string;
@@ -179,15 +179,17 @@ export class MemoryData implements DataLayer {
 
   // ---- usuários
   async getUserByTelegramId(telegramId: number): Promise<AppUser | null> {
-    return [...this.users.values()].find((u) => u.telegramId === telegramId) ?? null;
+    const u = [...this.users.values()].find((u) => u.telegramId === telegramId);
+    return u ? { ...u } : null;
   }
   async getUser(id: string): Promise<AppUser | null> {
-    return this.users.get(id) ?? null;
+    const u = this.users.get(id);
+    return u ? { ...u } : null;
   }
   async createUser(u: Omit<AppUser, 'id'>): Promise<AppUser> {
     const user: AppUser = { ...u, id: this.id('u') };
     this.users.set(user.id, user);
-    return user;
+    return { ...user };
   }
   async setUserStatus(id: string, status: UserStatus, role?: Role): Promise<AppUser | null> {
     const u = this.users.get(id);
@@ -199,10 +201,10 @@ export class MemoryData implements DataLayer {
       const pin = this.pins.get(id);
       if (pin) this.pins.set(id, { ...pin, sessionExpiresAt: undefined });
     }
-    return u;
+    return { ...u };
   }
   async listUsers(): Promise<AppUser[]> {
-    return [...this.users.values()];
+    return [...this.users.values()].map((u) => ({ ...u }));
   }
   async hasAdmin(): Promise<boolean> {
     return [...this.users.values()].some((u) => u.role === 'admin' && u.status === 'ativo');
@@ -292,6 +294,26 @@ export class MemoryData implements DataLayer {
 
   // ---- auditoria
   async audit(actorId: string | null, action: string, entity?: string, entityId?: string, meta: Record<string, unknown> = {}): Promise<void> {
-    this.auditLog.push({ actorId, action, entity, entityId, meta });
+    this.auditLog.push({ at: this.now(), actorId, action, entity, entityId, meta });
+  }
+  async listAudit(opts: { prefix?: string; limit?: number; offset?: number } = {}) {
+    const all = this.auditLog
+      .map((a, i) => ({ a, i }))
+      .filter(({ a }) => !opts.prefix || a.action === opts.prefix || a.action.startsWith(`${opts.prefix}.`))
+      .reverse();
+    const items = all.slice(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 50)).map(({ a, i }): AuditEntry => {
+      const actor = a.actorId ? this.users.get(a.actorId) : undefined;
+      return {
+        id: String(i + 1), at: a.at, action: a.action, meta: a.meta,
+        ...(a.actorId ? { actorId: a.actorId } : {}),
+        ...(actor ? { actorName: actor.displayName } : {}),
+        ...(a.entity ? { entity: a.entity } : {}),
+        ...(a.entityId ? { entityId: a.entityId } : {}),
+      };
+    });
+    return { items, total: all.length };
+  }
+  async endPanelSessions(userId: string): Promise<void> {
+    for (const [k, v] of this.sessions) if (v.userId === userId) this.sessions.delete(k);
   }
 }

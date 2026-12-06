@@ -149,6 +149,18 @@ export interface AppUser {
   status: UserStatus;
 }
 
+export interface AuditEntry {
+  id: string;
+  at: number;
+  actorId?: string;
+  /** nome de quem fez; ausente se a pessoa foi removida ou foi o sistema. */
+  actorName?: string;
+  action: string;
+  entity?: string;
+  entityId?: string;
+  meta: Record<string, unknown>;
+}
+
 export interface PinState {
   /** hash argon2id do PIN (nunca o PIN). */
   pinHash?: string;
@@ -228,6 +240,11 @@ export interface DataLayer {
   /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo. */
   cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number }>;
 
+  /** encerra todas as sessões do painel de um usuário (revogação, PIN zerado). */
+  endPanelSessions(userId: string): Promise<void>;
+
   // auditoria
+  /** mais recentes primeiro; `prefix` filtra por ação (ex.: "usuario" pega "usuario.revogar"). */
+  listAudit(opts?: { prefix?: string; limit?: number; offset?: number }): Promise<{ items: AuditEntry[]; total: number }>;
   audit(actorId: string | null, action: string, entity?: string, entityId?: string, meta?: Record<string, unknown>): Promise<void>;
 }

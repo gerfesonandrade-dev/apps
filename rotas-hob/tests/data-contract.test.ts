@@ -191,6 +191,29 @@ describe.each(targets)('contrato da camada de dados: %s', (_n, make) => {
   it('auditoria grava sem erro', async () => {
     await expect(data.audit(null, 'teste.acao', 'app_users', 'abc', { k: 1 })).resolves.toBeUndefined();
   });
+
+  it('auditoria: lista do mais recente ao mais antigo, com quem fez, filtro por grupo e página', async () => {
+    const u = await data.createUser({ telegramId: 7_500_000_001, displayName: 'Auditor G', role: 'admin', status: 'ativo' });
+    await data.audit(u.id, 'zzaud.primeiro', 'app_users', u.id, { n: 1 });
+    await data.audit(u.id, 'zzaud.segundo', 'app_users', u.id);
+    await data.audit(null, 'zzaud.sistema');
+    await data.audit(null, 'zzaudio.outro'); // não pode entrar no grupo "zzaud"
+    const g = await data.listAudit({ prefix: 'zzaud' });
+    expect(g.total).toBe(3);
+    expect(g.items.map((e) => e.action)).toEqual(['zzaud.sistema', 'zzaud.segundo', 'zzaud.primeiro']);
+    expect(g.items[1]).toMatchObject({ actorName: 'Auditor G', entity: 'app_users', entityId: u.id });
+    expect(g.items[0]?.actorName).toBeUndefined();
+    expect(g.items[2]?.meta).toEqual({ n: 1 });
+    expect((await data.listAudit({ prefix: 'zzaud', limit: 1, offset: 2 })).items[0]?.action).toBe('zzaud.primeiro');
+  });
+  it('endPanelSessions derruba todas as sessões do usuário', async () => {
+    const u = await data.createUser({ telegramId: 7_500_000_002, displayName: 'G2', role: 'consulta', status: 'ativo' });
+    const s1 = await data.createPanelSession(u.id, 60_000);
+    const s2 = await data.createPanelSession(u.id, 60_000);
+    await data.endPanelSessions(u.id);
+    expect(await data.getPanelSession(s1.token)).toBeNull();
+    expect(await data.getPanelSession(s2.token)).toBeNull();
+  });
 });
 
 describe.skipIf(!url)('importador (postgres)', () => {
