@@ -1,6 +1,7 @@
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AppUser, DataLayer, PinState, Producer, RouteDetail } from '../data/types';
+import { changeUser } from '../admin/users';
 import {
   buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtTime, producerKml, routeStopsMessages, routeSummary, validLocations,
 } from './format';
@@ -91,11 +92,11 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     }
   }
 
-  async function notifyAdmins(text: string): Promise<void> {
+  async function notifyAdmins(text: string, keyboard?: (admin: AppUser) => Promise<InlineKeyboard>): Promise<void> {
     for (const u of await data.listUsers()) {
       if (u.role === 'admin' && u.status === 'ativo') {
         try {
-          await bot.api.sendMessage(u.telegramId, text, HTML);
+          await bot.api.sendMessage(u.telegramId, text, keyboard ? { ...HTML, reply_markup: await keyboard(u) } : HTML);
         } catch {
           /* admin que bloqueou o bot não derruba o fluxo */
         }
@@ -234,17 +235,25 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     if (!from) return;
     let user = await data.getUserByTelegramId(from.id);
     if (!user) {
-      user = await data.createUser({
+      const newUser = (user = await data.createUser({
         telegramId: from.id,
         handle: from.username,
         displayName: [from.first_name, from.last_name].filter(Boolean).join(' ') || `ID ${from.id}`,
         role: 'consulta',
         status: 'pendente',
-      });
+      }));
       await notifyAdmins(
         `Novo pedido de acesso: <b>${esc(user.displayName)}</b>` +
           (from.username ? ` (@${esc(from.username)})` : '') +
-          `\nID <code>${from.id}</code>. Para liberar: /autorizar ${from.id}`,
+          `\nID <code>${from.id}</code>. Para liberar pelo comando: /autorizar ${from.id}`,
+        // cada administrador recebe os próprios botões (o token é de quem o recebe)
+        async (admin) => {
+          const mk = (action: string) =>
+            data.createCallbackToken({ userId: admin.id, action, payload: { target: newUser.id }, expiresAt: now() + 3 * 86_400_000 });
+          return new InlineKeyboard()
+            .text('✅ Aprovar', `t:${await mk('acesso_aprovar')}`)
+            .text('✖ Recusar', `t:${await mk('acesso_recusar')}`);
+        },
       );
     }
     if (user.status !== 'ativo') {
@@ -516,6 +525,39 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     await runSearch(ctx, g.user, text, 0);
   });
 
+  /** Botões Aprovar/Recusar do aviso de pedido de acesso. As mesmas regras e a mesma auditoria do painel. */
+  async function handleAccessRequest(ctx: Context, admin: AppUser, targetId: string, approve: boolean) {
+    if (admin.role !== 'admin') {
+      await reply(ctx, M.notAdmin);
+      return;
+    }
+    const target = await data.getUser(targetId);
+    if (!target) {
+      await reply(ctx, 'Não achei esse pedido.');
+      return;
+    }
+    // só decide pedido ainda pendente; quem já foi tratado (por outro administrador, no painel ou por comando) fica como está
+    if (target.status !== 'pendente') {
+      await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard() }).catch(() => undefined);
+      await reply(ctx, `Esse pedido já foi tratado: ${esc(target.displayName)} está ${target.status === 'ativo' ? 'com acesso liberado' : 'sem acesso'}.`);
+      return;
+    }
+    const res = await changeUser(data, admin, target.id, approve ? 'autorizar' : 'revogar');
+    if (res !== 'autorizado' && res !== 'revogado') {
+      await reply(ctx, 'Não foi possível tratar este pedido.');
+      return;
+    }
+    await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard() }).catch(() => undefined);
+    if (approve) {
+      try {
+        await bot.api.sendMessage(target.telegramId!, M.accessGranted, HTML);
+      } catch {
+        /* a pessoa ainda não abriu o bot: ela recebe o acesso quando enviar /start */
+      }
+    }
+    await reply(ctx, `${approve ? '✅ Acesso liberado para' : '✖ Pedido recusado de'} <b>${esc(target.displayName)}</b>.`);
+  }
+
   // ---- botões
   bot.on('callback_query:data', async (ctx) => {
     const raw = ctx.callbackQuery.data;
@@ -552,6 +594,8 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
     } else if (t.action === 'rota_paradas') {
       const r = await data.getRoute(String(p.id));
       if (r) for (const chunk of routeStopsMessages(r)) await reply(ctx, chunk);
+    } else if (t.action === 'acesso_aprovar' || t.action === 'acesso_recusar') {
+      await handleAccessRequest(ctx, g.user, String(p.target), t.action === 'acesso_aprovar');
     } else if (t.action === 'rota_kml') {
       const kml = await data.getRouteKml(String(p.id));
       if (kml) await ctx.replyWithDocument(new InputFile(Buffer.from(kml.xml, 'utf8'), kml.filename));

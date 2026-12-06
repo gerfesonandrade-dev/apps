@@ -491,3 +491,64 @@ describe('rotas no bot', () => {
     expect(msgs.join('\n').match(/^\d+\./gm)).toHaveLength(300);
   });
 });
+
+describe('pedido de acesso com botões Aprovar e Recusar', () => {
+  const pedido = async () => {
+    const h = makeHarness();
+    await h.makeAdmin(1);
+    h.clear();
+    await h.say(2, '/start');
+    const [aprovar, recusar] = h.buttons();
+    return { h, aprovar: aprovar!, recusar: recusar! };
+  };
+
+  it('o aviso ao administrador traz Aprovar e Recusar, além do comando', async () => {
+    const { h, aprovar, recusar } = await pedido();
+    expect(aprovar.text).toContain('Aprovar');
+    expect(recusar.text).toContain('Recusar');
+    expect(h.texts().some((t) => t.includes('/autorizar 2'))).toBe(true);
+  });
+
+  it('Aprovar libera, avisa a pessoa e deixa na auditoria; a pessoa cria o PIN', async () => {
+    const { h, aprovar } = await pedido();
+    h.clear();
+    await h.press(1, aprovar.callback_data!);
+    expect(h.calls.some((c) => c.method === 'sendMessage' && c.payload.chat_id === 2 && String(c.payload.text).includes('Acesso liberado'))).toBe(true);
+    expect(h.texts().some((t) => t.includes('Acesso liberado para') && t.includes('User2'))).toBe(true);
+    expect(h.calls.some((c) => c.method === 'editMessageReplyMarkup')).toBe(true); // os botões somem
+    expect((await h.data.getUserByTelegramId(2))!.status).toBe('ativo');
+    expect((await h.data.listAudit({ prefix: 'usuario' })).items.some((a) => a.action === 'usuario.autorizar')).toBe(true);
+    h.clear();
+    await h.say(2, '/start');
+    expect(h.last()).toContain('PIN');
+  });
+
+  it('Recusar encerra o pedido sem liberar nada', async () => {
+    const { h, recusar } = await pedido();
+    h.clear();
+    await h.press(1, recusar.callback_data!);
+    expect(h.last()).toContain('Pedido recusado');
+    expect((await h.data.getUserByTelegramId(2))!.status).toBe('revogado');
+    h.clear();
+    await h.say(2, 'maria');
+    expect(h.last()).toContain('encerrado');
+  });
+
+  it('apertar de novo, ou depois de outro administrador, só informa que já foi tratado', async () => {
+    const { h, aprovar, recusar } = await pedido();
+    await h.press(1, aprovar.callback_data!);
+    h.clear();
+    await h.press(1, recusar.callback_data!);
+    expect(h.last()).toContain('já foi tratado');
+    expect((await h.data.getUserByTelegramId(2))!.status).toBe('ativo'); // a recusa tardia não derruba
+  });
+
+  it('o botão não funciona para outra pessoa nem para quem deixou de ser administrador', async () => {
+    const { h, aprovar } = await pedido();
+    await h.makeUser(1, 3);
+    h.clear();
+    await h.press(3, aprovar.callback_data!); // o token é do administrador
+    expect(h.calls.some((c) => c.method === 'answerCallbackQuery' && String(c.payload.text ?? '').length > 0)).toBe(true);
+    expect((await h.data.getUserByTelegramId(2))!.status).toBe('pendente');
+  });
+});

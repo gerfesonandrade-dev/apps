@@ -1,6 +1,6 @@
-## Parity: 89.1 / 100
+## Parity: 89.8 / 100
 
-features 89.1  (63 counted, must-haves 36 of 41 done)
+features 89.8  (63 counted, must-haves 36 of 41 done)
 
 Not shippable yet: 5 must-have features are not done.
 
@@ -9,9 +9,9 @@ Not shippable yet: 5 must-have features are not done.
 - dados                         83.3  (12 features)
 - privacidade                   83.3  (3 features)
 - busca                         92.7  (15 features)
-- acesso                        93.5  (12 features)
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
+- acesso                        96.8  (12 features)
 
 ## Missing, in build order
 - [must] dados: Aceitar o export combinado do SmartQuestion (várias rotas num KML), partial
@@ -21,7 +21,6 @@ Not shippable yet: 5 must-have features are not done.
 - [must] privacidade: Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor), partial
 - [should] busca: Buscar ponto de apoio (laticínio, lavador, balsa), no
 - [should] plataforma: Registro de erros e alerta de falha na importação, no
-- [should] acesso: Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual), partial
 - [should] rotas: Abrir a rota inteira no mapa (link com as paradas), partial
 - [could] acesso: Limitar o usuário a sub-regiões (adiado para depois da v1), no
 - [could] busca: Produtores perto de mim (mensagem de localização), no
@@ -35,7 +34,7 @@ Não calculado: não há capturas do original em `replica/screens/` (só as do c
 
 | Fluxo | Original (1.2.x) | Clone | Decisão |
 | --- | --- | --- | --- |
-| Pedir acesso | usuário manda `/meuid`, admin digita `/autorizar` | igual; o painel autoriza, revoga e troca perfil | manter; botão Aprovar/Recusar no bot fica para depois |
+| Pedir acesso | usuário manda `/meuid`, admin digita `/autorizar` | igual; o painel autoriza, revoga e troca perfil | melhoria: botões Aprovar/Recusar no aviso do bot |
 | Enviar dados | arquivos pela linha de comando | upload no painel com conferência antes de aplicar, arquivar e restaurar | melhoria |
 | Apagar produtor (LGPD) | não existia | ficha do produtor, confirma digitando o código, lista de bloqueio | melhoria |
 | Ajustes (PIN, limites, página) | no código | tela de Configurações, vale na hora | melhoria |
@@ -54,6 +53,6 @@ Nenhum S1 ou S2 aberto (BUG-006, S1, foi corrigido).
 
 1. Rodar o importador com os KML reais e ajustar o que o formato real mostrar (fecha F-031, F-036, F-057).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
-3. Botão Aprovar/Recusar no bot (F-009).
-4. Buscar ponto de apoio (F-052).
+3. Buscar ponto de apoio (F-052).
+4. Registro de erros e alerta de falha na importação (F-055).
 5. Registro de erros e alerta de falha de importação (F-055).

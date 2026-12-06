@@ -192,3 +192,7 @@ Verificação: 238 testes vitest com banco, typecheck, build, 29 casos e2e (incl
 ## Rotas do produtor na ficha do painel (2026-12-06)
 
 A ficha do produtor no painel ganhou a linha **Rotas**: cada rota vigente em que ele está, com a posição da parada e link para a rota. O bot já mostrava isso. `ProducerRoute` ganhou `routeId` (Postgres e memória), coberto no teste de contrato; novo caso e2e RT-H1. Verificação: 238 testes, tsc, build, 30 casos e2e.
+
+## Aprovar e Recusar pelo bot (2026-12-06)
+
+O aviso de novo pedido de acesso agora traz os botões **Aprovar** e **Recusar** (o comando `/autorizar ID` continua no texto). Cada administrador recebe botões com token próprio (3 dias). O clique usa `changeUser`, a mesma regra e a mesma auditoria do painel; Aprovar avisa a pessoa; Recusar deixa o pedido como revogado. Só decide pedido pendente: quem já foi tratado por outro administrador, no painel ou por comando não é alterado, e os botões somem. Cinco testes novos no bot (botões no aviso, aprovar, recusar, clicar de novo, token de outra pessoa). 243 testes, tsc.

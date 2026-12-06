@@ -7,7 +7,7 @@ F-005,acesso,Bloqueio de 15 min após 5 PINs errados,must,B02,F02,paridade,yes,"
 F-006,acesso,Trocar o PIN (/pin),must,B02,F02,paridade,yes,/pin zera o PIN atual e abre a criação de outro
 F-007,acesso,Quem não está autorizado não consulta nada (botões antigos e downloads também),must,B01,F02,paridade,yes,"bot, testado; estado em memória até o /replica-backend"
 F-008,acesso,Autorizar e revogar usuário por ID (/autorizar /revogar /usuarios /meuid),must,B08,F05,paridade,yes,"bot, testado; estado em memória até o /replica-backend"
-F-009,acesso,Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual),should,B08,F05,melhoria,partial,o admin é avisado com o ID e usa /autorizar; falta o botão Aprovar/Recusar
+F-009,acesso,Pedido de acesso com botão Aprovar/Recusar para o admin (substitui o /meuid manual),should,B08,F05,melhoria,yes,"o aviso ao admin traz Aprovar/Recusar (token por administrador, válido 3 dias); /autorizar continua; mesma regra e auditoria do painel"
 F-010,acesso,Perfis admin e consulta (só o admin escreve),should,S06,F05,melhoria,yes,"tela de usuários: autorizar, revogar, perfil admin/consulta, zerar PIN (com auditoria)"
 F-011,busca,Buscar produtor por código completo,must,B03,F03,paridade,yes,"bot, testado com produtores fictícios"
 F-012,busca,Buscar produtor por código curto,must,B03,F03,paridade,yes,"bot, testado com produtores fictícios"
