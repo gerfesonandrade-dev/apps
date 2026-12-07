@@ -291,3 +291,7 @@ Rodando-o achei três folgas reais, fechadas na migração `0006_privilegios_ser
 
 Projeto de teste criado pelo usuário; schema aplicado com `supabase-setup.sql` (migrações 0001 a 0006 juntas, validado antes num banco limpo local). `rls-check.sql` rodado no SQL Editor: **27 de 27**. Todas as tentativas de `anon` e `authenticated` deram `42501`: o projeto novo não concede privilégio nas tabelas aos papéis da API, então nada fica exposto pela API. A API REST respondeu com a chave salva no ambiente como `service_role` (a dica de erro dizia "TO service_role"); pedi a troca pela chave `anon`. Pendente: REST com a chave `anon`, e rodar o app contra este banco.
 
+## Roteiro de deploy (2026-12-07)
+
+`replica/deploy.md`: Supabase de produção (pooler 6543, backups), segredos, projeto na Vercel (Root Directory `rotas-hob`, variáveis só em Production, sem as de desenvolvimento), webhook do Telegram (`npm run webhook`, novo `scripts/set-webhook.mjs` com `--info` e `--delete`), primeiro administrador e remoção do `BOOTSTRAP_ADMIN_CODE`, ordem de carga dos dados (produtores, rotas, movimento), teste de fumaça, reversão e o que ainda não foi testado. Nada foi publicado: as contas e os segredos são seus.
+

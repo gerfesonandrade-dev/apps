@@ -14,6 +14,7 @@
     "e2e:seed": "tsx e2e/seed.mts",
     "migrate": "node scripts/migrate.mjs",
     "rls:check": "node scripts/rls-check.mjs",
+    "webhook": "node scripts/set-webhook.mjs",
     "import:produtores": "tsx scripts/import-producers.mts",
     "seed": "tsx scripts/build-seed.ts"
   },
