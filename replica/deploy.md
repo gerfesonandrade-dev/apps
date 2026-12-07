@@ -16,7 +16,7 @@ Resumo da arquitetura: o painel e o bot são o mesmo app Next.js (pasta `rotas-h
 ## 1. Banco de produção (Supabase)
 
 1. Crie o projeto (região São Paulo) e anote o **Reference ID**.
-2. **SQL Editor → New query** → cole o conteúdo de `supabase-setup.sql` (as migrações 0001 a 0006 juntas) → **Run**. Esperado: `Success. No rows returned`.
+2. **SQL Editor → New query** → cole o conteúdo de `rotas-hob/db/supabase-setup.sql` (as migrações 0001 a 0006 juntas; `npm run bundle:sql` o refaz quando houver migração nova) → **Run**. Esperado: `Success. No rows returned`.
    - Quando houver migração nova (0007 em diante), rode o arquivo da migração no SQL Editor, ou `npm run migrate` de um computador com a conexão ao banco.
 3. Confira a segurança: cole `rotas-hob/scripts/rls-check.sql` no SQL Editor → **Run**. Esperado: `27 de 27 verificações passaram`.
 4. Pegue a **string de conexão**: botão **Connect** (topo) → **Transaction pooler** (porta **6543**). Ela se parece com
