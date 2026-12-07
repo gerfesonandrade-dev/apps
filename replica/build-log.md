@@ -287,3 +287,7 @@ Pedido: testar com o Supabase real. Não existe projeto nem credencial neste amb
 
 Rodando-o achei três folgas reais, fechadas na migração `0006_privilegios_servico.sql`: `schema_migrations` sem RLS e gravável por `authenticated`; tabelas só do servidor (movimento, PIN, sessões, arquivos de envio, apagamentos) com privilégio total para `anon`/`authenticated` (a RLS sem política já barrava as linhas, agora também não há privilégio); `hob_search_producers` com EXECUTE para PUBLIC. 342 testes e tsc passam. O teste no Supabase real segue pendente.
 
+## RLS no Supabase real (2026-12-07)
+
+Projeto de teste criado pelo usuário; schema aplicado com `supabase-setup.sql` (migrações 0001 a 0006 juntas, validado antes num banco limpo local). `rls-check.sql` rodado no SQL Editor: **27 de 27**. Todas as tentativas de `anon` e `authenticated` deram `42501`: o projeto novo não concede privilégio nas tabelas aos papéis da API, então nada fica exposto pela API. A API REST respondeu com a chave salva no ambiente como `service_role` (a dica de erro dizia "TO service_role"); pedi a troca pela chave `anon`. Pendente: REST com a chave `anon`, e rodar o app contra este banco.
+

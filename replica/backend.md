@@ -62,7 +62,7 @@ Pagamentos (Stripe), e-mail transacional e OAuth de terceiros não fazem parte d
 - **Painel de envios** (M3): subir ZIP/KML pelo navegador (Storage), conferir sem aplicar, aplicar, arquivar e restaurar (as funções SQL existem e foram testadas na fase da arquitetura). Aqui entram o Inngest e o limite de tamanho de ZIP.
 - **Cron do webhook**: conferir de hora em hora se o `setWebhook` continua certo.
 - **Apagar produtor a pedido (LGPD)**: a função SQL existe; falta o botão no painel.
-- **Testar no Supabase de verdade** (roteiro pronto: `npm run rls:check`, ver abaixo; falta rodar com o projeto real): os testes locais usam um *stub* mínimo dos papéis e do schema `auth` (`db/local/supabase-stub.sql`). Rodar os mesmos testes no banco do Supabase confirma que os privilégios padrão dele são os que o stub imita.
+- **Testar no Supabase de verdade** (feito em 2026-12-07 num projeto de teste: 27 de 27, ver abaixo): os testes locais usam um *stub* mínimo dos papéis e do schema `auth` (`db/local/supabase-stub.sql`). Rodar os mesmos testes no banco do Supabase confirma que os privilégios padrão dele são os que o stub imita.
 
 ## Conferir a RLS no Supabase real
 
@@ -83,4 +83,6 @@ O que ela cobre: papéis `anon`/`authenticated`/`service_role` presentes; RLS li
 Achados na preparação (corrigidos na migração `0006`): `schema_migrations` não tinha RLS e era gravável por quem está logado; `movimento_atendimentos` e outras tabelas só do servidor mantinham privilégio para `anon` e `authenticated` (a RLS já escondia as linhas); `hob_search_producers` nasceu com EXECUTE para PUBLIC.
 
 Sem conexão direta ao banco (por exemplo, a partir de uma sessão na nuvem), use a versão em SQL: cole `rotas-hob/scripts/rls-check.sql` no SQL Editor e rode. Ela devolve uma tabela com ✓ ou ✗ por verificação (27 no total), não grava nada e desfaz os dados de teste. Foi validada no Postgres local com o stub, com e sem privilégios para os papéis da API, e com defeitos plantados de propósito (todos apareceram como ✗).
+
+**Resultado no Supabase real (projeto de teste, 2026-12-07):** `rls-check.sql` passou 27 de 27. Schema aplicado pelo SQL Editor (migrações 0001 a 0006, todas registradas em `schema_migrations`). Em todas as verificações de comportamento o erro foi `42501` (sem privilégio): no projeto novo os papéis da API não têm privilégio algum nas tabelas, então a exposição pela API é nula, antes mesmo da RLS. Isso também significa que as políticas de leitura de `authenticated` ficam dormentes ali; elas só foram exercitadas no Postgres local, onde o stub dá os privilégios padrão antigos do Supabase (`tests/rls.test.ts`). Se um dia alguém conceder privilégio a esses papéis, rode `rls:check` de novo. Não testado ainda: a API REST com a chave `anon` (a chave salva era a `service_role`, ver build-log) e o aplicativo conectado ao Supabase (`DATABASE_URL` do pooler).
 

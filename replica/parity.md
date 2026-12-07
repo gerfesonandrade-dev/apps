@@ -47,7 +47,7 @@ Nenhum S1 ou S2 aberto (BUG-006 e BUG-009, S1, foram corrigidos).
 ## Próximos cinco passos
 
 1. Ligar as paradas de Coleta Agregada ao produtor responsável (falta a regra do código curto).
-2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
+2. RLS conferida no Supabase real (27/27, 2026-12-07). Falta rodar o app contra ele (DATABASE_URL do pooler) e testar a API REST com a chave anon.
 3. Limitar usuário a sub-regiões (F-058), só se a operação pedir.
 4. Usar o movimento (litros e motivo de PC/NC) no Início do painel (fecha F-060).
 5. Testar o fluxo de movimento com o SmartQuestion real: extensão v1.2.0 gerando a Base de Dados e o envio no painel.
