@@ -295,3 +295,7 @@ Projeto de teste criado pelo usuário; schema aplicado com `supabase-setup.sql` 
 
 `replica/deploy.md`: Supabase de produção (pooler 6543, backups), segredos, projeto na Vercel (Root Directory `rotas-hob`, variáveis só em Production, sem as de desenvolvimento), webhook do Telegram (`npm run webhook`, novo `scripts/set-webhook.mjs` com `--info` e `--delete`), primeiro administrador e remoção do `BOOTSTRAP_ADMIN_CODE`, ordem de carga dos dados (produtores, rotas, movimento), teste de fumaça, reversão e o que ainda não foi testado. Nada foi publicado: as contas e os segredos são seus.
 
+## Roteiro para a Hostinger (2026-12-07)
+
+O usuário hospeda na **Hostinger Business Web Hosting**. Pela documentação pública (busca; as páginas da Hostinger não abrem daqui): plano Business roda Node.js/Next.js com deploy pelo GitHub e campo Root directory; requisição cortada em 120 s; sem processo sempre ativo nem WebSocket (o bot é por webhook, serve); limites de memória e processos compartilhados; cron em Avançado → Cron Jobs (um comando de até 255 caracteres); sem PostgreSQL próprio (o banco segue no Supabase). `replica/deploy-hostinger.md` substitui o passo da Vercel: Root directory `rotas-hob`, Node 22, variáveis, tarefa diária por `curl` com o `CRON_SECRET`, webhook e três riscos para conferir no primeiro deploy (saída para o pooler na porta 6543, cabeçalhos de `next.config.mjs` possivelmente ignorados, módulo nativo do argon2). Novo `GET /api/saude` (`{"ok":true}` quando o app alcança o banco, sem detalhe de erro) com testes: 345 no total.
+

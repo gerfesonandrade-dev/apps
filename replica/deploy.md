@@ -1,5 +1,7 @@
 # Roteiro de deploy: Vercel + Supabase + Telegram
 
+> **Hospedagem escolhida: Hostinger (Business Web Hosting).** Siga `deploy-hostinger.md` no lugar do passo 3 e das partes de Vercel; os demais passos valem. Este arquivo continua válido para Vercel.
+
 Tudo aqui é feito por você, nas suas contas. Eu não crio conta, chave nem token. Cada passo diz o que esperar ao final. **Não pule a ordem.**
 
 Resumo da arquitetura: o painel e o bot são o mesmo app Next.js (pasta `rotas-hob/`). O Telegram chama `POST /api/telegram/webhook`; o painel abre por link de uso único do bot; uma tarefa diária (`/api/cron/limpeza`, 06:17 UTC) limpa dados vencidos; o banco é o Postgres do Supabase, acessado direto pelo servidor (a API REST do Supabase não é usada).
