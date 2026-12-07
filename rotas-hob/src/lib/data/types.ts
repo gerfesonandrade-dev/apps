@@ -230,12 +230,36 @@ export interface Stats {
   dataAsOf?: string;
 }
 
+export type AttendanceType = 'coleta' | 'pre coleta' | 'nao coleta';
+export interface AttendanceItem {
+  id: string;
+  type: AttendanceType;
+  /** "AAAA-MM-DD HH:MM:SS", horário da Bahia como na planilha */
+  at: string;
+  liters?: number;
+  reason?: string;
+  route?: string;
+}
+/** Movimento recente de um produtor (planilha Base de Dados): contagens da janela e os últimos atendimentos. */
+export interface ProducerAttendance {
+  days: number;
+  coletas: number;
+  preColetas: number;
+  naoColetas: number;
+  litros: number;
+  /** até o dia do último movimento importado (de qualquer produtor): mostra a idade do dado */
+  dataUntil: string;
+  items: AttendanceItem[];
+}
+
 export interface DataLayer {
   // produtores
   searchProducers(query: string, opts?: { limit?: number; offset?: number }): Promise<SearchResult>;
   listProducers(opts?: { limit?: number; offset?: number }): Promise<SearchResult>;
   getProducer(id: string): Promise<Producer | null>;
   getProducerRoutes(id: string): Promise<ProducerRoute[]>;
+  /** movimento dos últimos `days` dias (padrão 30); null se não há nenhum atendimento dele no período */
+  producerAttendance(code: string, opts?: { days?: number; limit?: number }): Promise<ProducerAttendance | null>;
   /** produtores com coordenada válida até `radiusM` metros do ponto, do mais perto ao mais longe (cada um uma vez só) */
   producersNear(lat: number, lon: number, opts?: { radiusM?: number; limit?: number }): Promise<{ id: string; code: string; name: string; distanceM: number }[]>;
   /** pontos de apoio por nome, código ou tipo; todas as palavras precisam bater */
@@ -280,8 +304,8 @@ export interface DataLayer {
   getPanelSession(token: string): Promise<AppUser | null>;
   deletePanelSession(token: string): Promise<void>;
 
-  /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo, envio não aplicado há mais de 7 dias. */
-  cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number; uploads: number; scrubbed: number }>;
+  /** limpeza diária: update antigo, token e sessão vencidos, log de busca antigo, envio não aplicado há mais de 7 dias, movimento com mais de 120 dias. */
+  cleanup(): Promise<{ updates: number; tokens: number; sessions: number; searches: number; uploads: number; scrubbed: number; movimento: number }>;
 
   /** ajustes salvos (só os que passam na validação); o que falta usa o padrão do bot. */
   getSettings(): Promise<Settings>;

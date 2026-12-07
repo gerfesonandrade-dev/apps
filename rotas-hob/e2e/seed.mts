@@ -9,7 +9,7 @@ const url = process.env.DATABASE_URL ?? '';
 if (!/(dev|e2e|test)/i.test(new URL(url).pathname)) throw new Error('recuso rodar fora de um banco dev/e2e/test');
 const sql = getSql();
 const d = new PostgresData(sql);
-await sql`truncate import_batches, producers, routes, support_points, regions, subregions, supervisors, producer_erasures, app_users, audit_log, app_settings cascade`;
+await sql`truncate import_batches, movimento_atendimentos, producers, routes, support_points, regions, subregions, supervisors, producer_erasures, app_users, audit_log, app_settings cascade`;
 await sql`insert into app_settings (key, value) values ('busca.pagina','8'),('pin.inatividade_min','30'),('pin.erros_max','5'),('pin.bloqueio_min','15')`;
 const mk = (n: number, name: string, role: 'admin' | 'consulta') => d.createUser({ telegramId: 9100000 + n, displayName: name, role, status: 'ativo' });
 const admin = await mk(1, 'Admin E2E', 'admin');

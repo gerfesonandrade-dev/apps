@@ -4,7 +4,7 @@ import { sanitizeSetting, SETTING_KEYS, type Settings } from '../settings';
 import { diff } from './settings-diff';
 import { supportTokens } from './support';
 import type {
-  AppUser, AuditEntry, CallbackToken, DataLayer, PinState, Producer, ProducerInput, ProducerRoute,
+  AppUser, AuditEntry, CallbackToken, AttendanceItem, DataLayer, PinState, Producer, ProducerAttendance, ProducerInput, ProducerRoute,
   MapPoint, Role, RouteDetail, RouteInput, RouteSummary, RouteVersionView, SearchResult, Stats, SupportPointView, UserStatus,
 } from './types';
 
@@ -27,6 +27,7 @@ export class MemoryData implements DataLayer {
   private producers = new Map<string, Producer>();
   private routes = new Map<string, ProducerRoute[]>();
   private routeStore = new Map<string, { detail: RouteDetail; kmlXml: string }>();
+  private movimento: (AttendanceItem & { code: string })[] = [];
   private users = new Map<string, AppUser>();
   private pins = new Map<string, PinState>();
   private updates = new Map<number, { receivedAt: number; done: boolean }>();
@@ -175,6 +176,25 @@ export class MemoryData implements DataLayer {
   }
   async getProducer(id: string): Promise<Producer | null> {
     return this.producers.get(id) ?? null;
+  }
+  /** só para testes e prévia: o movimento real entra pelo painel (Postgres). */
+  seedMovimento(list: (AttendanceItem & { code: string })[]): void {
+    this.movimento = [...list];
+  }
+  async producerAttendance(code: string, opts: { days?: number; limit?: number } = {}): Promise<ProducerAttendance | null> {
+    const days = Math.min(Math.max(Math.trunc(opts.days ?? 30), 1), 120);
+    const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 5), 1), 30);
+    const d = new Date(this.now() - 3 * 3_600_000 - days * 86_400_000);
+    const since = d.toISOString().slice(0, 19).replace('T', ' ');
+    const mine = this.movimento.filter((m) => m.code === code && m.at >= since).sort((a, b) => b.at.localeCompare(a.at));
+    if (!mine.length) return null;
+    const cl = mine.filter((m) => m.type === 'coleta');
+    const until = this.movimento.reduce((a, m) => (m.at > a ? m.at : a), '').slice(0, 10);
+    return {
+      days, coletas: cl.length, preColetas: mine.filter((m) => m.type === 'pre coleta').length, naoColetas: mine.filter((m) => m.type === 'nao coleta').length,
+      litros: Math.round(cl.reduce((a, m) => a + (m.liters ?? 0), 0)), dataUntil: until,
+      items: mine.slice(0, limit).map(({ code: _c, ...r }) => r),
+    };
   }
   async getProducerRoutes(id: string): Promise<ProducerRoute[]> {
     const p = this.producers.get(id);
@@ -346,7 +366,7 @@ export class MemoryData implements DataLayer {
     for (const [k, v] of this.sessions) if (v.expiresAt < t) { this.sessions.delete(k); sessions++; }
     const before = this.searches.length;
     this.searches = this.searches.filter((s) => s.at >= t - 90 * 86_400_000);
-    return { updates: 0, tokens, sessions, searches: before - this.searches.length, uploads: 0, scrubbed: 0 };
+    return { updates: 0, tokens, sessions, searches: before - this.searches.length, uploads: 0, scrubbed: 0, movimento: 0 };
   }
 
   // ---- auditoria

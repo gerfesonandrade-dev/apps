@@ -266,3 +266,18 @@ O export real de produtores não é um ZIP de KMLs: é um **CSV do SAP** (1.391 
 O movimento real ("Base de Dados", .xlsm com 31 dias) traz o que a API não mandava: litros (`Volume 1`/`Volume 2`) e motivo de PC/NC (`Justificativa PC/NC`). A extensão do SmartQuestion passou a gerar esse relatório (Filtrar → segundo Gerar Excel → "Coleta / NaoColeta / PreColeta - Base de Dados") além do Excel da grade, com uma autorização de download por arquivo. O código da extensão não está neste repositório (traz a lógica de senha do monitor); foi entregue como ZIP.
 
 Aqui ficou `gssis/base-dados/`: leitor PHP autônomo, em fluxo, testado com o arquivo real (14.467 atendimentos, 9,1 milhões de L) e com fixtures fictícias (20 verificações). Falta ligar no servidor do GS SIS (precisa do fonte) e trocar a senha previsível da extensão por token.
+
+## Movimento (Base de Dados) pelo painel (2026-12-07)
+
+Decisão do usuário: o fluxo antigo do movimento (monitor/extensão do GS SIS) continua como está, e a planilha **Base de Dados** (.xlsm) é enviada pelo painel em **Enviar**, que "gera a atualização".
+
+- **Leitura no navegador** (`src/lib/import/base-dados.ts`, fflate): o arquivo real tem ~4,5 MB, acima do limite de corpo de 4 MB; só os atendimentos (JSON em gzip, ~0,7 MB para 14 mil linhas) seguem para `/api/imports/movimento`. A macro (`vbaProject.bin`) nunca é aberta. O servidor revalida cada campo (`cleanRecord`) e não confia no navegador.
+- **Conferir → aplicar** como os outros envios (`src/lib/import/movimento.ts`): resumo (atendimentos, coletas e litros, PC, NC, novos × já existentes, período), avisos (`OUTRO_CENTRO`, `ANTIGO` > 120 dias, `APAGADO_LGPD`, `COLETA_AGREGADA`, `SEM_CADASTRO`, `REGISTRO_INVALIDO`). Aplicar faz upsert por N° Atendimento em lotes de 1.000: reenviar o mesmo período ou um maior atualiza e acrescenta, sem duplicar. Produtor apagado entre conferir e aplicar também é pulado. Movimento não se arquiva (é por atendimento); descartar só antes de aplicar.
+- **Onde aparece:** card "Movimento recente" na ficha do painel e bloco "Movimento" na ficha do bot (últimos 30 dias: coletas, litros total e média, PC, NC, últimos atendimentos com motivo, "dados até DD/MM").
+- **Privacidade:** migração `0005` (tabela com RLS e sem política; `hob_erase_producer` apaga o movimento do produtor). Retenção de 120 dias na limpeza diária. Observação livre, nome de produtor e de motorista não são lidos.
+- **Lançamento manual:** 75 linhas reais têm N° Atendimento de 1 a 4 dígitos (se repete entre dias); a chave vira `AAAAMMDD` + número com 6 dígitos (também no leitor PHP).
+- **Corrigido no leitor:** calendário 1904 somava no sentido errado (TS e PHP).
+- **Com o arquivo real:** 14.467 linhas lidas em 0,6 s; conferir 0,2 s; aplicar 0,6 s; 14.435 atendimentos nos centros 5055/5059 (13.250 coletas, 9,09 milhões de L; 765 PC; 420 NC; 710 produtores). Banco de desenvolvimento esvaziado depois.
+- **Verificação:** 342 testes (35 novos: leitor, servidor no Postgres, ficha, bot), tsc, build; E2E novo (F06-H3) envia um .xlsm gerado, confere, aplica e abre a ficha; 34 casos e2e.
+- Em aberto: litros por produtor dependem do `Cod Produtor` estar no cadastro (710 com movimento; os sem cadastro entram quando forem importados); Coleta Agregada ainda sem ligação ao produtor.
+

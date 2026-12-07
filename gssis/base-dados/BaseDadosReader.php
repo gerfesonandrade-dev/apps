@@ -235,7 +235,7 @@ final class BaseDadosReader
         $v = trim((string) $v);
         if ($v === '') return '';
         if (is_numeric($v)) {
-            $serial = (float) $v - ($date1904 ? 1462 : 0);
+            $serial = (float) $v + ($date1904 ? 1462 : 0);
             if ($serial < 20000 || $serial > 80000) return '';
             return gmdate('Y-m-d H:i:s', (int) round(($serial - 25569) * 86400));
         }
@@ -257,6 +257,8 @@ final class BaseDadosReader
         $code = self::digits($get('code'));
         $start = self::date($get('start'), $date1904);
         if ($id === '' || $code === '' || $start === '') return null;
+        // lançamento manual: número curto que se repete entre dias; a chave passa a ser AAAAMMDD + número com 6 dígitos
+        if (strlen($id) < 6) $id = str_replace('-', '', substr($start, 0, 10)) . str_pad($id, 6, '0', STR_PAD_LEFT);
         $type = self::TYPES[$kind];
         $rec = [
             'id' => $id, 'code' => $code, 'type' => $type, 'start' => $start,

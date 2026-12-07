@@ -1,6 +1,6 @@
-## Parity: 96.6 / 100
+## Parity: 96.7 / 100
 
-features 96.6  (64 counted, must-haves 40 of 42 done)
+features 96.7  (65 counted, must-haves 40 of 42 done)
 
 Not shippable yet: 2 must-have features are not done.
 
@@ -9,7 +9,7 @@ Not shippable yet: 2 must-have features are not done.
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
 - acesso                        96.8  (12 features)
-- dados                         98.5  (13 features)
+- dados                         98.6  (14 features)
 - busca                        100.0  (15 features)
 - plataforma                   100.0  (2 features)
 
@@ -35,12 +35,12 @@ Não calculado: não há capturas do original em `replica/screens/` (só as do c
 
 ## Veredito
 
-**Não entregável ainda.** Pontuação de funções 96,6 de 100, mas 2 dos 42 itens "must" seguem parciais, por falta do que só o usuário tem:
+**Não entregável ainda.** Pontuação de funções 96,7 de 100, mas 2 dos 42 itens "must" seguem parciais, por falta do que só o usuário tem:
 
-1. Início com a operação do dia (F-060): sem motivo de PC/NC, nome de motorista nem litros (a API não envia).
+1. Início com a operação do dia (F-060): sem nome de motorista (a API não envia). O motivo de PC/NC e os litros já chegam pela Base de Dados (F-066); falta ligá-los ao Início.
 2. Retenção no Storage real (F-056): só o banco foi testado.
 
-Importação validada com os arquivos reais: KML de rotas e CSV de produtores (F-031, F-036, F-057).
+Importação validada com os arquivos reais: KML de rotas, CSV de produtores e planilha Base de Dados do movimento (F-031, F-036, F-057, F-066).
 
 Nenhum S1 ou S2 aberto (BUG-006 e BUG-009, S1, foram corrigidos).
 
@@ -49,4 +49,5 @@ Nenhum S1 ou S2 aberto (BUG-006 e BUG-009, S1, foram corrigidos).
 1. Ligar as paradas de Coleta Agregada ao produtor responsável (falta a regra do código curto).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
 3. Limitar usuário a sub-regiões (F-058), só se a operação pedir.
-5. Registro de erros e alerta de falha de importação (F-055).
+4. Usar o movimento (litros e motivo de PC/NC) no Início do painel (fecha F-060).
+5. Testar o fluxo de movimento com o SmartQuestion real: extensão v1.2.0 gerando a Base de Dados e o envio no painel.

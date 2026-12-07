@@ -1,4 +1,4 @@
-import type { Coord, Producer, RouteDetail, SupportKind, SupportPointView } from '../data/types';
+import type { Coord, Producer, ProducerAttendance, RouteDetail, SupportKind, SupportPointView } from '../data/types';
 import { SUPPORT_KIND_LABEL } from '../data/support';
 
 const NBSP = ' ';
@@ -55,7 +55,29 @@ export function validLocations(p: Pick<Producer, 'locations'>): Coord[] {
   return p.locations.filter((l) => l.valid);
 }
 
-export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq: number }[], liveCollection?: string): string {
+const TYPE_LABEL = { coleta: 'Coleta', 'pre coleta': 'Pré coleta', 'nao coleta': 'Não coleta' } as const;
+
+/** "2026-12-05 08:10:00" → "05/12 08:10" (já é hora local, sem conversão de fuso). */
+export function fmtMovimentoAt(at: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(at);
+  return m ? `${m[2]}/${m[1]} ${m[3]}:${m[4]}` : at;
+}
+const fmtDay = (d: string) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${m[2]}/${m[1]}` : d; };
+
+/** Texto do movimento de um produtor, sem formatação (quem usa escapa se precisar). */
+export function attendanceSummary(a: ProducerAttendance): { head: string; items: string[]; until: string } {
+  const parts: string[] = [];
+  if (a.coletas) parts.push(`${a.coletas} ${a.coletas === 1 ? 'coleta' : 'coletas'}${a.litros ? ` (${liters(a.litros)}, média ${liters(Math.round(a.litros / a.coletas))})` : ''}`);
+  if (a.preColetas) parts.push(`${a.preColetas} pré ${a.preColetas === 1 ? 'coleta' : 'coletas'}`);
+  if (a.naoColetas) parts.push(`${a.naoColetas} ${a.naoColetas === 1 ? 'não coleta' : 'não coletas'}`);
+  return {
+    head: `Últimos ${a.days} dias: ${parts.join(' · ')}`,
+    items: a.items.map((i) => `${fmtMovimentoAt(i.at)} · ${TYPE_LABEL[i.type]}${i.liters !== undefined ? ` ${liters(i.liters)}` : ''}${i.reason ? ` · ${i.reason}` : ''}`),
+    until: a.dataUntil ? `dados até ${fmtDay(a.dataUntil)}` : '',
+  };
+}
+
+export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq: number }[], liveCollection?: string, attendance?: ProducerAttendance | null): string {
   const out: string[] = [];
   out.push(`<b>${esc(p.name)}</b>`);
   out.push(
@@ -83,6 +105,11 @@ export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq:
   const block = [stats.length ? stats.join(' · ') : undefined, lastLine, sup].filter(Boolean) as string[];
   if (block.length) out.push('', ...block.map(esc));
   if (liveCollection) out.push(...(block.length ? [] : ['']), `Última coleta (SmartQuestion): ${esc(liveCollection)}`);
+
+  if (attendance) {
+    const a = attendanceSummary(attendance);
+    out.push('', `<b>Movimento</b> (${esc(a.until)})`, esc(a.head), ...a.items.slice(0, 3).map((x) => `• ${esc(x)}`));
+  }
 
   if (routes) {
     out.push(

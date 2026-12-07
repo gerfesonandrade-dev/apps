@@ -15,7 +15,7 @@ import { requireAdmin } from '@/lib/panel';
 export const metadata: Metadata = { title: 'Envios' };
 export const dynamic = 'force-dynamic';
 
-const KIND: Record<string, string> = { rotas: 'Rotas', produtores: 'Produtores', misto: 'Misto' };
+const KIND: Record<string, string> = { rotas: 'Rotas', produtores: 'Produtores', misto: 'Misto', movimento: 'Movimento' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   await requireAdmin();
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     { key: 'file', header: 'Arquivo', primary: true, cell: (b) => <Link className="font-semibold text-accent-text underline-offset-2 hover:underline" href={`/importar/${b.id}`}>{b.filename}</Link> },
     { key: 'status', header: 'Situação', cell: (b) => <StatusChip status={b.status} /> },
     { key: 'kind', header: 'Tipo', cell: (b) => KIND[b.kind] ?? b.kind },
-    { key: 'sum', header: 'Conteúdo', cell: (b) => (b.kind === 'rotas' && typeof b.summary.routes === 'number' ? `${b.summary.routes} rotas` : b.kind === 'produtores' && typeof b.summary.created === 'number' ? `${b.summary.created + (b.summary.updated ?? 0) + (b.summary.unchanged ?? 0)} produtores` : '—') },
+    { key: 'sum', header: 'Conteúdo', cell: (b) => (b.kind === 'rotas' && typeof b.summary.routes === 'number' ? `${b.summary.routes} rotas` : b.kind === 'movimento' && typeof b.summary.registros === 'number' ? `${b.summary.registros} atendimentos` : b.kind === 'produtores' && typeof b.summary.created === 'number' ? `${b.summary.created + (b.summary.updated ?? 0) + (b.summary.unchanged ?? 0)} produtores` : '—') },
     { key: 'avisos', header: 'Avisos', cell: (b) => (b.issues.aviso || b.issues.erro ? `${b.issues.erro ? `${b.issues.erro} erro(s), ` : ''}${b.issues.aviso} aviso(s)` : 'nenhum') },
     { key: 'at', header: 'Enviado em', cell: (b) => fmtDateTime(b.createdAt) ?? '—' },
   ];

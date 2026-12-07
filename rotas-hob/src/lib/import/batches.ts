@@ -10,6 +10,7 @@ import type { ParseIssue } from '../data/types';
 import { parseProducerKml } from '../kml/producer';
 import { parseRoutesKml } from '../kml/routes';
 import { ProducerCsvError, parseProducerCsv, sanitizeProducerCsv } from './producer-csv';
+import { applyMovimentoTx } from './movimento';
 import { applyProducersTx, planProducers } from './producers';
 import { applyRoutes, planRoutes, type ChangeRow } from './routes';
 import { unpackUpload, UploadError, type UnpackedKml } from './upload';
@@ -17,21 +18,14 @@ import { unpackUpload, UploadError, type UnpackedKml } from './upload';
 type Sql = postgres.Sql;
 type Row = Record<string, any>;
 
-export type BatchErrorCode = 'nao_encontrado' | 'estado' | 'erros' | 'arquivo' | 'duplicado' | 'tipo';
-
-/** Erro com texto que pode ir para a tela do administrador; `code` escolhe a mensagem nas páginas. */
-export class BatchError extends Error {
-  constructor(message: string, readonly code: BatchErrorCode, readonly batchId?: string) {
-    super(message);
-    this.name = 'BatchError';
-  }
-}
+export { BatchError, type BatchErrorCode } from './batch-error';
+import { BatchError } from './batch-error';
 
 export type BatchStatus = 'enviado' | 'conferindo' | 'conferido' | 'aplicado' | 'arquivado' | 'falhou';
 
 export interface BatchView {
   id: string;
-  kind: 'produtores' | 'rotas' | 'misto';
+  kind: 'produtores' | 'rotas' | 'misto' | 'movimento';
   status: BatchStatus;
   filename: string;
   sizeBytes: number;
@@ -270,14 +264,23 @@ export async function applyBatch(sql: Sql, id: string, actorId: string | null): 
     const [b] = await tx<Row[]>`select id, status, kind, original_filename, summary from import_batches where id = ${id} for update`;
     if (!b) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
     if (b.status !== 'conferido') throw new BatchError('Só um envio conferido pode ser aplicado.', 'estado', id);
-    if (b.kind !== 'rotas' && b.kind !== 'produtores') throw new BatchError('Este tipo de envio não pode ser aplicado pelo painel.', 'tipo', id);
+    if (b.kind !== 'rotas' && b.kind !== 'produtores' && b.kind !== 'movimento') throw new BatchError('Este tipo de envio não pode ser aplicado pelo painel.', 'tipo', id);
     const [errs] = await tx<Row[]>`select count(*) as n from import_issues where batch_id = ${id} and severity = 'erro'`;
     if (Number(errs!.n) > 0) throw new BatchError('O envio tem erros que impedem a aplicação.', 'erros', id);
     const [f] = await tx<Row[]>`select content from import_files where batch_id = ${id}`;
     if (!f) throw new BatchError('O arquivo deste envio não está mais guardado. Envie de novo.', 'arquivo', id);
 
-    const { kmls, csv } = unpackUpload(b.original_filename, f.content);
     let res: Record<string, number>;
+    if (b.kind === 'movimento') {
+      res = await applyMovimentoTx(tx as unknown as Sql, id, f.content);
+      await tx`delete from import_files where batch_id = ${id}`;
+      await tx`update import_batches set status = 'aplicado', applied_at = now(), storage_purged_at = now(),
+        summary = summary || ${tx.json({ aplicado: res } as never)}::jsonb where id = ${id}`;
+      await tx`insert into audit_log (actor_id, action, entity, entity_id, meta)
+        values (${actorId}, 'importacao.aplicar', 'import_batches', ${id}, ${tx.json({ ...res } as never)})`;
+      return res;
+    }
+    const { kmls, csv } = unpackUpload(b.original_filename, f.content);
     if (b.kind === 'rotas') {
       const { routes } = parseRoutesKml(kmls.map((k) => k.xml));
       res = { ...(await applyRoutes(tx as unknown as Sql, id, routes)) };
@@ -317,6 +320,10 @@ export async function discardBatch(sql: Sql, id: string, actorId: string | null)
 /** Arquivar tira as versões do envio de circulação e volta as anteriores; restaurar desfaz. Nada é apagado. */
 async function archiveOrRestore(sql: Sql, id: string, actorId: string | null, fn: 'hob_archive_batch' | 'hob_restore_batch'): Promise<void> {
   if (!isUuid(id)) throw new BatchError('Envio não encontrado.', 'nao_encontrado');
+  const [k] = await sql<Row[]>`select kind from import_batches where id = ${id}`;
+  if (k?.kind === 'movimento') {
+    throw new BatchError('O movimento não se arquiva: ele é por atendimento, e o mesmo período enviado de novo atualiza os registros. Para tirar um produtor, use "Apagar a pedido" na ficha dele.', 'tipo', id);
+  }
   try {
     await sql`select ${sql(fn)}(${id}, ${actorId})`;
   } catch (e) {

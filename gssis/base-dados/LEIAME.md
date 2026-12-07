@@ -23,3 +23,9 @@ Depois disso, marque "Enviar a Base de Dados ao monitor" na tela de sincronizaç
 
 ## Teste
 `php testes/base_dados.php` (dados fictícios: datas serial/ISO/pt-BR, texto inline, litros negativos, tipo desconhecido, sem cabeçalho, sem a aba, XXE, ZIP inválido).
+
+## Lançamento manual
+
+Algumas linhas da planilha são lançamentos manuais, com N° Atendimento curto (ex.: `222`) que se repete
+entre dias. O leitor troca esse número por `AAAAMMDD` + número com 6 dígitos (`20261203000222`), para a chave
+`id` continuar única no merge.

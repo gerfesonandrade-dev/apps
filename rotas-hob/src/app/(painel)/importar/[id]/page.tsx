@@ -67,6 +67,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const s = b.summary;
   const isRoutes = b.kind === 'rotas';
   const isProducers = b.kind === 'produtores';
+  const isMov = b.kind === 'movimento';
+  const dia = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '—');
   const dataAsOf = typeof s.dataAsOf === 'string' ? s.dataAsOf : undefined;
   const truncated = b.changeList.length < Object.values(b.changeTotals).reduce((a, x) => a + x, 0);
 
@@ -119,11 +121,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
       )}
 
+      {isMov && (
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <StatTile label="Atendimentos" value={n(s.registros)} detail={`${dia(s.periodoInicio)} a ${dia(s.periodoFim)}`} />
+          <StatTile label="Coletas" value={n(s.coletas)} detail={s.litros ? `${n(s.litros)} L` : undefined} />
+          <StatTile label="Pré coletas" value={n(s.preColetas)} />
+          <StatTile label="Não coletas" value={n(s.naoColetas)} />
+          <StatTile label="Novos" value={n(s.novos)} />
+          <StatTile label="Já existentes" value={n(s.atualizados)} detail="são atualizados" />
+        </div>
+      )}
+
       <Card title="O que fazer" id="acoes" className="mb-4">
         {b.status === 'conferido' && (
           <div className="flex flex-col gap-3">
             <p className="m-0 text-sm">
-              {isProducers
+              {isMov
+                ? <>Nada mudou ainda. Ao aplicar, {n(s.novos)} atendimento(s) novo(s) entram e {n(s.atualizados)} já existente(s) são atualizados. O movimento aparece na ficha de cada produtor e é guardado por 120 dias.</>
+                : isProducers
                 ? <>Nada mudou ainda. Ao aplicar, {n(s.novos)} produtor(es) novo(s) e {n(s.alterados)} alterado(s) passam a valer{dataAsOf ? <>, com data dos dados {fmtDateTime(dataAsOf)?.slice(0, 10)}</> : null}, e o estado atual fica guardado para arquivar depois.</>
                 : <>Nada mudou ainda. Ao aplicar, {n(s.novas)} rota(s) nova(s) e {n(s.alteradas)} alterada(s) passam a valer, e as versões atuais ficam guardadas.</>}
             </p>
@@ -140,18 +155,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <p className="m-0 text-sm">
               {isRoutes && s.aplicado
                 ? `Aplicado: ${n(s.aplicado.novas)} nova(s), ${n(s.aplicado.alteradas)} alterada(s), ${n(s.aplicado.iguais)} sem mudança.`
-                : isProducers && s.created !== undefined
+                : isMov && s.aplicado
+                  ? `Aplicado: ${n(s.aplicado.novos)} novo(s), ${n(s.aplicado.atualizados)} atualizado(s)${s.aplicado.pulados ? `, ${n(s.aplicado.pulados)} pulado(s)` : ''}.`
+                  : isProducers && s.created !== undefined
                   ? `Aplicado: ${n(s.created)} novo(s), ${n(s.updated)} alterado(s), ${n(s.unchanged)} sem mudança.`
                   : 'Este envio está valendo.'}
             </p>
             <div className="flex flex-wrap items-start gap-3">
               {isRoutes && <LinkButton href="/rotas" variant="secondary">Ver as rotas</LinkButton>}
               {isProducers && <LinkButton href="/produtores" variant="secondary">Ver os produtores</LinkButton>}
-              <details className="max-w-prose rounded-md border border-border p-3 text-sm">
+              {!isMov && <details className="max-w-prose rounded-md border border-border p-3 text-sm">
                 <summary className="min-h-touch cursor-pointer font-semibold leading-[var(--touch,2.75rem)]">Arquivar este envio…</summary>
                 <p className="mt-2">{isProducers ? 'Os produtores e coordenadas deste envio deixam de valer e cada um volta ao estado anterior (se houver).' : 'As rotas deste envio deixam de valer e cada uma volta à versão anterior (se houver).'} Nada é apagado e dá para restaurar depois.</p>
                 <form action={arquivarEnvio}><input type="hidden" name="id" value={b.id} /><Button type="submit" variant="danger">Arquivar envio</Button></form>
-              </details>
+              </details>}
             </div>
           </div>
         )}

@@ -7,7 +7,7 @@ import { supportTokens } from './support';
 import { parseProducerName } from '../kml/producer';
 import { splitSupportName, supportKind, wrapRouteKml } from '../kml/routes';
 import type {
-  AppUser, AuditEntry, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerRoute,
+  AppUser, AuditEntry, CallbackToken, Coord, DataLayer, PinState, Producer, ProducerAttendance, ProducerRoute,
   MapPoint, Role, RouteDetail, RouteStopView, RouteSummary, RouteVersionView, SearchResult, Stats, SupportKind, SupportPointView, UserStatus,
 } from './types';
 
@@ -410,6 +410,33 @@ export class PostgresData implements DataLayer {
     await this.sql`delete from panel_sessions where token_hash = ${sha256(token)}`;
   }
 
+  async producerAttendance(code: string, opts: { days?: number; limit?: number } = {}): Promise<ProducerAttendance | null> {
+    if (!/^[0-9]{1,12}$/.test(code)) return null;
+    const days = Math.min(Math.max(Math.trunc(opts.days ?? 30), 1), 120);
+    const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 5), 1), 30);
+    const fmt = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`;
+    // a planilha traz hora de Salvador; a coluna é sem fuso, então a janela é contada nessa hora
+    const since = fmt(new Date(Date.now() - 3 * 3_600_000 - days * 86_400_000));
+    const [agg] = await this.sql<Row[]>`
+      select count(*) filter (where type = 'coleta') as coletas, count(*) filter (where type = 'pre coleta') as pre,
+        count(*) filter (where type = 'nao coleta') as nao, coalesce(sum(liters) filter (where type = 'coleta'), 0) as litros
+      from movimento_atendimentos where producer_code = ${code} and started_at >= ${since}::timestamp`;
+    if (!agg || Number(agg.coletas) + Number(agg.pre) + Number(agg.nao) === 0) return null;
+    const items = await this.sql<Row[]>`
+      select id, type, to_char(started_at, 'YYYY-MM-DD HH24:MI:SS') as at, liters, reason, route
+      from movimento_atendimentos where producer_code = ${code} and started_at >= ${since}::timestamp
+      order by started_at desc limit ${limit}`;
+    const [u] = await this.sql<Row[]>`select to_char(max(started_at), 'YYYY-MM-DD') as d from movimento_atendimentos`;
+    return {
+      days, coletas: Number(agg.coletas), preColetas: Number(agg.pre), naoColetas: Number(agg.nao), litros: Math.round(Number(agg.litros)),
+      dataUntil: String(u?.d ?? ''),
+      items: items.map((r) => ({
+        id: r.id, type: r.type, at: r.at,
+        ...(r.liters !== null ? { liters: Number(r.liters) } : {}), ...(r.reason ? { reason: r.reason } : {}), ...(r.route ? { route: r.route } : {}),
+      })),
+    };
+  }
+
   async cleanup() {
     const [u] = await this.sql<Row[]>`with d as (delete from tg_updates where received_at < now() - interval '7 days' returning 1) select count(*) as n from d`;
     const [t] = await this.sql<Row[]>`with d as (delete from callback_tokens where expires_at < now() returning 1) select count(*) as n from d`;
@@ -425,9 +452,10 @@ export class PostgresData implements DataLayer {
       ) select count(*) as n from d`;
     const uploads = Number(b!.n);
     if (uploads > 0) await this.audit(null, 'importacao.expirar', 'import_batches', undefined, { envios: uploads });
+    const [mv] = await this.sql<Row[]>`with d as (delete from movimento_atendimentos where started_at < now() - interval '120 days' returning 1) select count(*) as n from d`;
     // rede de segurança do apagamento (LGPD): o apagamento já reescreve na hora; isto pega o que sobrar marcado
     const scrubbed = await this.sql.begin((tx) => scrubPendingRoutes(tx as unknown as postgres.Sql));
-    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n), uploads, scrubbed };
+    return { updates: Number(u!.n), tokens: Number(t!.n), sessions: Number(s!.n), searches: Number(l!.n), uploads, scrubbed, movimento: Number(mv!.n) };
   }
 
   // ---- auditoria

@@ -245,6 +245,41 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     ok(!(await A.getByText(/DA ROÇA/).count()), 'produtor inativo aparece na busca');
     clean(A);
   });
+  await test('F06-H3', 'movimento: planilha Base de Dados (.xlsm) lida no navegador, conferida, aplicada, e a ficha do produtor mostra o movimento', async () => {
+    const { zipSync, strToU8 } = require('fflate');
+    const head = ['Centro', 'Rota', 'Data Coleta', 'N° Atendimento', 'Cod Produtor', 'Tipo', 'Justificativa PC', 'Justificativa NC', 'Volume 1', 'Volume 2', 'OBS:'];
+    const serial = (daysAgo, h) => { const d = new Date(Date.now() - 3 * 3600e3 - daysAgo * 864e5); d.setUTCHours(h, 5, 0, 0); return d.getTime() / 864e5 + 25569; };
+    const rows = [
+      ['5055', '55001', serial(1, 8), 777000001, '9000010001', 'CL', null, null, 700, 300, 'observacao livre'],
+      ['5055', '55001', serial(2, 8), 777000002, '9000010001', 'CL', null, null, 500, 0, null],
+      ['5055', '55001', serial(3, 8), 777000003, '9000010001', 'NC', null, 'Produtor ausente E2E', null, null, null],
+      ['5010', '10007', serial(1, 8), 777000004, '9000010009', 'CL', null, null, 100, 0, null],
+    ];
+    const cell = (v, r, c) => { const ref = String.fromCharCode(65 + c) + r; return v === null ? '' : typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`; };
+    const sheet = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[head, ...rows].map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cell(v, i + 1, c)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+    const xlsm = zipSync({
+      'xl/workbook.xml': strToU8('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Base de Dados" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      'xl/_rels/workbook.xml.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>'),
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+      'xl/vbaProject.bin': new Uint8Array(200),
+    });
+    await sendAndCheck(A, writeTmp('base.xlsm', Buffer.from(xlsm)));
+    ok(await A.getByText('Atendimentos', { exact: true }).count(), 'sem o resumo do movimento');
+    ok(await A.getByText(/de outros centros foram deixados de fora/).count(), 'sem o aviso de outro centro');
+    ok(!(await A.content()).includes('observacao livre'), 'observação livre na tela');
+    ok(!(await A.getByText('Arquivar este envio').count()), 'oferece arquivar movimento');
+    await axeOk(A);
+    await click(A, 'Aplicar envio'); await A.waitForURL(/ok=aplicado/);
+    ok(await A.getByText(/Aplicado: 3 novo\(s\)/).count(), 'sem o resumo da aplicação');
+    await go(A, '/produtores?q=9000010001');
+    await A.locator('a', { hasText: 'MARIA DE EXEMPLO' }).first().click(); await A.waitForSelector('#movimento-t');
+    const card = await A.locator('section[aria-labelledby="movimento-t"]').innerText();
+    ok(/2 coletas/.test(card) && /1\.500/.test(card) && /1 não coleta/.test(card) && /Produtor ausente E2E/.test(card), 'ficha sem o movimento: ' + card);
+    await axeOk(A);
+    await go(A, '/envios');
+    ok(await A.getByText('3 atendimentos').count(), 'lista de envios sem o conteúdo');
+    clean(A);
+  });
   await test('F06-E1', 'duas abas aplicando o mesmo envio: uma aplica, a outra recebe "estado" e nada duplica', async () => {
     const zip = writeTmp('produtores2.zip', producersZip((n, x) => (n.startsWith('1200010001_') ? x.replace('<Placemark><name>1200010001 - ', '<Placemark><name>1200010001 - DUAS ABAS ') : x)));
     await sendAndCheck(A, zip); const id = batchId(A);

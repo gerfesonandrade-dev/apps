@@ -449,7 +449,8 @@ export function createBot({ token, data, config, botInfo, live }: Opts): Bot {
     }
     if (valid.length > 0) kb.text('Baixar KML', `t:${await mk('kml', { id: producer.id })}`);
     const liveText = await live?.(producer.code).catch(() => undefined);
-    await reply(ctx, ficha(producer, now(), routes, liveText), kb);
+    const attendance = await data.producerAttendance(producer.code).catch(() => null);
+    await reply(ctx, ficha(producer, now(), routes, liveText, attendance), kb);
   }
 
   async function runSearch(ctx: Context, user: AppUser, q: string, offset: number): Promise<void> {

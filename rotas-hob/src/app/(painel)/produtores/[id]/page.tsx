@@ -8,7 +8,7 @@ import { CopyCode } from '@/components/ui/CopyCode';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import { fmtDate, liters } from '@/lib/bot/format';
+import { attendanceSummary, fmtDate, liters } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
 import { apagarProdutor } from './actions';
@@ -41,6 +41,8 @@ export default async function Produtor({ params, searchParams }: { params: Promi
   if (!p) notFound();
   const routes = await getData().getProducerRoutes(p.id);
   const live = await liveCollectionFor(p.code);
+  const attendance = await getData().producerAttendance(p.code).catch(() => null);
+  const mov = attendance ? attendanceSummary(attendance) : null;
   const validCount = p.locations.filter((l) => l.valid).length;
   return (
     <>
@@ -90,6 +92,16 @@ export default async function Produtor({ params, searchParams }: { params: Promi
         ) : undefined} />
         <KV k="Dados de" v={fmtDate(p.dataAsOf)} />
       </dl></Card>
+
+      {mov && (
+        <Card title="Movimento recente" id="movimento" className="mt-4">
+          <p className="m-0 mb-2 text-sm text-text-muted">{mov.until}</p>
+          <p className="m-0 mb-2 text-base">{mov.head}</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+            {mov.items.map((x, k) => <li key={k} className="tabular-nums">{x}</li>)}
+          </ul>
+        </Card>
+      )}
 
       {me.role === 'admin' && !!process.env.DATABASE_URL && (
         <Card title="Apagar a pedido do titular (LGPD)" id="apagar" className="mt-4">

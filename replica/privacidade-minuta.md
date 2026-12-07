@@ -23,6 +23,7 @@ O ROTAS HOB ajuda a operação de coleta de leite do centro 5055 a consultar pro
 | Usuário | Texto das buscas feitas (pode conter nome de produtor) | Digitado | Medir uso e melhorar a busca |
 | **Produtor de leite** | Código, código do fornecedor, nome, endereço, cidade, tipo de coleta, região, supervisores, volumes e capacidade do tanque, último atendimento, se tem chave, resposta ao formulário LGPD, laticínio concorrente e preço, demais atributos do KML | Arquivo KML enviado por administrador | Localizar e atender o produtor na rota |
 | Produtor | **Coordenada geográfica** da propriedade (equivale ao local de residência/trabalho) | KML de produtores e de rotas | Montar rota, mapa e busca por proximidade |
+| Produtor | Movimento por atendimento (código do produtor, data e hora, tipo coleta/pré coleta/não coleta, litros, temperatura, compartimento, motivo de pré coleta ou não coleta, rota, viagem, código da transportadora e posição do veículo no atendimento) | Planilha "Base de Dados" do SmartQuestion, enviada por administrador | Mostrar o movimento recente na ficha e no bot. Observação livre, nome do produtor e do motorista da planilha **não** são lidos |
 | Produtor | Nome e coordenada dentro dos KML de rota guardados e das conferências de envio | KML | Histórico de versões da rota e conferência |
 
 **O CPF vem nos KML de produtores e nos de rotas, mas o sistema nunca o importa nem o guarda:** nos de rotas o número é trocado por "removido" antes de guardar o KML. O arquivo de rotas ou de KMLs enviado fica guardado só até ser aplicado (ou 7 dias, se ninguém aplicar) e pode ter o CPF nesse intervalo; o CSV de produtores é guardado já sem CPF, RG, e-mail, telefone e nascimento. `[confirmar a mesma garantia no Storage real, ver item 6]`
@@ -42,6 +43,7 @@ Só com os operadores do item 1. Dado de produtor aparece para usuários **ativo
 | --- | --- | --- |
 | Texto de buscas (`search_log`) | até 90 dias | limpeza diária automática |
 | Eventos do Telegram e códigos de botão | até 7 dias / até vencerem | limpeza diária |
+| Movimento por atendimento (`movimento_atendimentos`) | até 120 dias | limpeza diária; apagar o produtor (LGPD) apaga o movimento dele na hora |
 | Envio parado (não aplicado) e o arquivo dele | apagado após 7 dias | registrado na auditoria como "expirar" |
 | Arquivo original do envio aplicado | removido ao aplicar | `[confirmar no Storage real; a arquitetura prevê 90 dias após substituição]` |
 | Cadastro de produtor, rotas e versões | enquanto o produtor for atendido | `[definir prazo após o fim da relação]` |
