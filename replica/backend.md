@@ -82,3 +82,5 @@ O que ela cobre: papéis `anon`/`authenticated`/`service_role` presentes; RLS li
 
 Achados na preparação (corrigidos na migração `0006`): `schema_migrations` não tinha RLS e era gravável por quem está logado; `movimento_atendimentos` e outras tabelas só do servidor mantinham privilégio para `anon` e `authenticated` (a RLS já escondia as linhas); `hob_search_producers` nasceu com EXECUTE para PUBLIC.
 
+Sem conexão direta ao banco (por exemplo, a partir de uma sessão na nuvem), use a versão em SQL: cole `rotas-hob/scripts/rls-check.sql` no SQL Editor e rode. Ela devolve uma tabela com ✓ ou ✗ por verificação (27 no total), não grava nada e desfaz os dados de teste. Foi validada no Postgres local com o stub, com e sem privilégios para os papéis da API, e com defeitos plantados de propósito (todos apareceram como ✗).
+
