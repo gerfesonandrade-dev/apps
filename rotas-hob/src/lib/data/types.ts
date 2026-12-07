@@ -37,6 +37,10 @@ export interface ProducerInput {
   lastServiceLiters?: number;
   hasKey?: boolean;
   lgpdFormAnswered?: boolean;
+  /** false = parou de fornecer (CSV: coluna "Ativo" em branco); some da busca, continua guardado. Padrão: ativo. */
+  active?: boolean;
+  /** de onde veio a coordenada (padrão: kml) */
+  origin?: 'kml' | 'csv';
   /** o restante dos atributos do KML, como vieram (sem CPF). */
   attrs: Record<string, string>;
   location: Coord;

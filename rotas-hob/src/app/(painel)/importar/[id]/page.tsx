@@ -110,7 +110,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {isProducers && (
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <StatTile label="Produtores no arquivo" value={n(s.produtores)} />
+          <StatTile label="Produtores no arquivo" value={n(s.produtores)} detail={s.inativos ? `${n(s.inativos)} sem fornecer (somem da busca)` : undefined} />
           <StatTile label="Novos" value={n(s.novos)} />
           <StatTile label="Alterados" value={n(s.alterados)} />
           <StatTile label="Sem mudança" value={n(s.iguais)} />

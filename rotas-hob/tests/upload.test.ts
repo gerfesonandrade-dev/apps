@@ -30,7 +30,7 @@ describe('upload: formatos aceitos', () => {
 
 describe('upload: defesas', () => {
   it('arquivo que não é KML', () => {
-    expect(() => unpackUpload('a.kml', buf('<html></html>'))).toThrow(/não parece um arquivo KML/);
+    expect(() => unpackUpload('a.kml', buf('<html></html>'))).toThrow(/não parece um arquivo de rotas ou de produtores/);
     expect(() => unpackUpload('a.kml', buf(''))).toThrow(UploadError);
     expect(() => unpackUpload('a.kml', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]))).toThrow(UploadError);
   });

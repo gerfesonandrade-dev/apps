@@ -9,6 +9,7 @@ import type postgres from 'postgres';
 import type { ParseIssue } from '../data/types';
 import { parseProducerKml } from '../kml/producer';
 import { parseRoutesKml } from '../kml/routes';
+import { ProducerCsvError, parseProducerCsv, sanitizeProducerCsv } from './producer-csv';
 import { applyProducersTx, planProducers } from './producers';
 import { applyRoutes, planRoutes, type ChangeRow } from './routes';
 import { unpackUpload, UploadError, type UnpackedKml } from './upload';
@@ -110,7 +111,10 @@ async function insertIssuesAndChanges(tx: Sql, batchId: string, issues: ParseIss
 export interface BatchInput {
   filename: string;
   kmls: UnpackedKml[];
+  /** o conteúdo enviado (já descomprimido): é dele o hash que evita aplicar o mesmo arquivo duas vezes */
   raw: Uint8Array;
+  /** cadastro de produtores em CSV (texto), quando o envio é um CSV; então `kmls` vem vazio */
+  csv?: string;
   uploadedBy: string | null;
   /** data dos dados (só para produtores; o arquivo não traz). Padrão: agora. */
   dataAsOf?: Date;
@@ -127,6 +131,8 @@ export async function createBatch(sql: Sql, input: BatchInput): Promise<{ id: st
   if (dup) {
     throw new BatchError(dup.status === 'aplicado' ? 'Este arquivo já foi aplicado antes.' : 'Este arquivo já foi enviado e está esperando conferência.', 'duplicado', dup.id);
   }
+
+  if (input.csv !== undefined) return createProducersCsvBatch(sql, input, sha);
 
   let parsed;
   try {
@@ -197,6 +203,63 @@ async function createProducersBatch(sql: Sql, input: BatchInput, sha: string): P
   }) as Promise<{ id: string }>;
 }
 
+/**
+ * Cadastro de produtores em CSV. O arquivo enviado traz CPF, RG, e-mail, telefone etc.; o que fica
+ * guardado até a aplicação é só a versão sem essas colunas (e só dos centros atendidos).
+ */
+async function createProducersCsvBatch(sql: Sql, input: BatchInput, sha: string): Promise<{ id: string }> {
+  let result: ReturnType<typeof parseProducerCsv>;
+  let kept: string;
+  try {
+    result = parseProducerCsv(input.csv!);
+    kept = sanitizeProducerCsv(input.csv!, result.centers);
+  } catch (e) {
+    if (e instanceof ProducerCsvError) throw new UploadError(e.message);
+    throw e;
+  }
+  if (!result.producers.length) {
+    throw new UploadError('O CSV não tem nenhum produtor aproveitável (confira os centros, as coordenadas e a coluna "Propriedade").');
+  }
+  const notes: ParseIssue[] = [];
+  const outros = Object.entries(result.skipped.outrosCentros);
+  if (outros.length) {
+    const n = outros.reduce((a, [, c]) => a + c, 0);
+    notes.push({
+      severity: 'info', code: 'OUTRO_CENTRO',
+      message: `${n} produtor(es) de outros centros foram deixados de fora (${outros.map(([c, k]) => `${c}: ${k}`).join(', ')}). Centros atendidos: ${result.centers.join(', ')}.`,
+    });
+  }
+  if (result.skipped.semCoordenada) {
+    notes.push({ severity: 'aviso', code: 'SEM_COORDENADA', message: `${result.skipped.semCoordenada} produtor(es) ficaram de fora por não terem latitude e longitude no cadastro.` });
+  }
+  if (result.skipped.codigoInvalido) {
+    notes.push({ severity: 'aviso', code: 'CODIGO_INVALIDO', message: `${result.skipped.codigoInvalido} linha(s) ficaram de fora: "Propriedade" ou "Nome Produtor" ausente ou fora do formato.` });
+  }
+  notes.push({
+    severity: 'info', code: 'CSV_SEM_DADOS_PESSOAIS',
+    message: 'CPF, RG, e-mail, telefone, data de nascimento e as demais colunas pessoais ou financeiras do CSV não são lidos nem guardados.',
+  });
+
+  const dataAsOf = input.dataAsOf ?? new Date();
+  const plan = await planProducers(sql, result.producers, 0, notes);
+  const count = (s: ParseIssue['severity']) => plan.issues.filter((i) => i.severity === s).length;
+  const summary = { ...plan.summary, dataAsOf: dataAsOf.toISOString(), avisos: count('aviso'), erros: count('erro') };
+  const stored = Buffer.from(kept, 'utf8');
+
+  return sql.begin(async (tx) => {
+    const [b] = await tx<Row[]>`
+      insert into import_batches (kind, status, original_filename, storage_path, sha256, size_bytes, file_count, summary, uploaded_by)
+      values ('produtores', 'conferido', ${input.filename}, 'db:import_files', ${sha}, ${Math.max(input.raw.length, 1)}, 1, ${tx.json(summary as never)}, ${input.uploadedBy})
+      returning id`;
+    const id: string = b!.id;
+    await tx`insert into import_files (batch_id, content) values (${id}, ${stored})`;
+    await insertIssuesAndChanges(tx as unknown as Sql, id, plan.issues, plan.changes);
+    await tx`insert into audit_log (actor_id, action, entity, entity_id, meta)
+      values (${input.uploadedBy}, 'importacao.conferir', 'import_batches', ${id}, ${tx.json(summary as never)})`;
+    return { id };
+  }) as Promise<{ id: string }>;
+}
+
 /** Nome antigo, de quando só havia envio de rotas. */
 export const createRouteBatch = createBatch;
 
@@ -213,13 +276,14 @@ export async function applyBatch(sql: Sql, id: string, actorId: string | null): 
     const [f] = await tx<Row[]>`select content from import_files where batch_id = ${id}`;
     if (!f) throw new BatchError('O arquivo deste envio não está mais guardado. Envie de novo.', 'arquivo', id);
 
-    const { kmls } = unpackUpload(b.original_filename, f.content);
+    const { kmls, csv } = unpackUpload(b.original_filename, f.content);
     let res: Record<string, number>;
     if (b.kind === 'rotas') {
       const { routes } = parseRoutesKml(kmls.map((k) => k.xml));
       res = { ...(await applyRoutes(tx as unknown as Sql, id, routes)) };
     } else {
-      const producers = kmls.flatMap((k) => parseProducerKml(k.xml).producers);
+      // o CSV guardado já veio filtrado por centro (centers: [] = sem novo filtro)
+      const producers = csv !== undefined ? parseProducerCsv(csv, { centers: [] }).producers : kmls.flatMap((k) => parseProducerKml(k.xml).producers);
       const asOf = new Date(String(b.summary?.dataAsOf ?? ''));
       const { batchId: _omit, ...r } = await applyProducersTx(tx as unknown as Sql, id, producers, {
         dataAsOf: Number.isNaN(asOf.getTime()) ? new Date() : asOf, record: false,

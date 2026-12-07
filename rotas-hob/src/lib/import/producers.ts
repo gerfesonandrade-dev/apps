@@ -29,12 +29,13 @@ export interface ApplyResult {
 function changed(before: Row, p: ProducerInput): boolean {
   return (
     before.name !== p.name || (before.address ?? undefined) !== p.address ||
-    (before.city ?? undefined) !== p.city || (before.collection_kind ?? undefined) !== p.collectionKind
+    (before.city ?? undefined) !== p.city || (before.collection_kind ?? undefined) !== p.collectionKind ||
+    (before.active ?? true) !== (p.active ?? true)
   );
 }
 
 export interface ProducersPlan {
-  summary: { produtores: number; novos: number; alterados: number; iguais: number; coordenadasNovas: number; coordenadasInvalidas: number; apagadosLgpd: number; ignorados: number };
+  summary: { produtores: number; novos: number; alterados: number; iguais: number; coordenadasNovas: number; coordenadasInvalidas: number; apagadosLgpd: number; ignorados: number; inativos: number };
   issues: ParseIssue[];
   changes: ChangeRow[];
 }
@@ -46,13 +47,13 @@ const MAX_DETAIL_CHANGES = 1000;
  * Compara o envio com a base. Só lê: nada é gravado. Percorre na mesma ordem e com as mesmas
  * regras do apply (mesmo código repetido acumula coordenadas), então os números batem.
  */
-export async function planProducers(sql: Sql, inputs: ProducerInput[], ignorados: number): Promise<ProducersPlan> {
+export async function planProducers(sql: Sql, inputs: ProducerInput[], ignorados: number, notes: ParseIssue[] = []): Promise<ProducersPlan> {
   const codes = [...new Set(inputs.map((p) => p.code))];
   const state = new Map<string, Row>();
   const locs = new Set<string>();
   const erased = new Set<string>();
   if (codes.length) {
-    for (const r of await sql<Row[]>`select code, name, address, city, collection_kind from producers where code in ${sql(codes)}`) {
+    for (const r of await sql<Row[]>`select code, name, address, city, collection_kind, active from producers where code in ${sql(codes)}`) {
       state.set(r.code as string, r);
     }
     for (const r of await sql<Row[]>`
@@ -63,8 +64,8 @@ export async function planProducers(sql: Sql, inputs: ProducerInput[], ignorados
     for (const r of await sql<Row[]>`select code from producer_erasures where code in ${sql(codes)}`) erased.add(r.code as string);
   }
 
-  const sum = { produtores: codes.length, novos: 0, alterados: 0, iguais: 0, coordenadasNovas: 0, coordenadasInvalidas: 0, apagadosLgpd: 0, ignorados };
-  const issues: ParseIssue[] = [];
+  const sum = { produtores: codes.length, novos: 0, alterados: 0, iguais: 0, coordenadasNovas: 0, coordenadasInvalidas: 0, apagadosLgpd: 0, ignorados, inativos: 0 };
+  const issues: ParseIssue[] = [...notes];
   const changes: ChangeRow[] = [];
   const seenInvalid = new Set<string>();
   const counted = new Set<string>(); // novos/alterados/iguais contam cada código uma vez (o repetido só traz coordenada)
@@ -94,7 +95,8 @@ export async function planProducers(sql: Sql, inputs: ProducerInput[], ignorados
     } else {
       sum.iguais += 1;
     }
-    state.set(p.code, { code: p.code, name: p.name, address: p.address ?? null, city: p.city ?? null, collection_kind: p.collectionKind ?? null });
+    if (first && p.active === false) sum.inativos += 1;
+    state.set(p.code, { code: p.code, name: p.name, address: p.address ?? null, city: p.city ?? null, collection_kind: p.collectionKind ?? null, active: p.active ?? true });
 
     const key = `${p.code}|${p.location.lat}|${p.location.lon}`;
     if (!locs.has(key)) {
@@ -182,7 +184,7 @@ export async function applyProducersTx(
     const fsId = await supervisor('campo', p.fieldSupervisor);
     const qsId = await supervisor('qualidade', p.qualitySupervisor);
 
-    const [before] = await tx<Row[]>`select id, name, address, city, collection_kind, supplier_code from producers where code = ${p.code}`;
+    const [before] = await tx<Row[]>`select id, name, address, city, collection_kind, supplier_code, active from producers where code = ${p.code}`;
     const [row] = await tx<Row[]>`
       insert into producers (code, supplier_code, name, address, city, collection_kind, region_id, subregion_id,
         field_supervisor_id, quality_supervisor_id, tank_capacity_l, avg_volume_l, planned_volume_l,
@@ -191,7 +193,7 @@ export async function applyProducersTx(
       values (${p.code}, ${p.supplierCode ?? null}, ${p.name}, ${p.address ?? null}, ${p.city ?? null}, ${p.collectionKind ?? null},
         ${regionId}, ${subId}, ${fsId}, ${qsId}, ${p.tankCapacityL ?? null}, ${p.avgVolumeL ?? null}, ${p.plannedVolumeL ?? null},
         ${p.lastServiceAt ? new Date(p.lastServiceAt) : null}, ${p.lastServiceKind ?? null}, ${p.lastServiceLiters ?? null},
-        ${p.hasKey ?? null}, ${p.lgpdFormAnswered ?? null}, ${tx.json(p.attrs as never)}, ${o.dataAsOf}, ${batchId}, true)
+        ${p.hasKey ?? null}, ${p.lgpdFormAnswered ?? null}, ${tx.json(p.attrs as never)}, ${o.dataAsOf}, ${batchId}, ${p.active ?? true})
       on conflict (code) do update set
         supplier_code = excluded.supplier_code, name = excluded.name, address = excluded.address, city = excluded.city,
         collection_kind = excluded.collection_kind, region_id = excluded.region_id, subregion_id = excluded.subregion_id,
@@ -200,7 +202,7 @@ export async function applyProducersTx(
         last_service_at = excluded.last_service_at, last_service_kind = excluded.last_service_kind,
         last_service_liters = excluded.last_service_liters, has_key = excluded.has_key,
         lgpd_form_answered = excluded.lgpd_form_answered, attrs = excluded.attrs,
-        data_as_of = excluded.data_as_of, last_batch_id = excluded.last_batch_id, active = true
+        data_as_of = excluded.data_as_of, last_batch_id = excluded.last_batch_id, active = excluded.active
       returning id`;
     const producerId: string = row!.id;
 
@@ -209,7 +211,8 @@ export async function applyProducersTx(
       if (o.record) await tx`insert into import_changes (batch_id, entity, ref, change, after) values (${batchId}, 'produtor', ${p.code}, 'novo', ${tx.json({ name: p.name } as never)})`;
     } else if (
       before.name !== p.name || (before.address ?? undefined) !== p.address ||
-      (before.city ?? undefined) !== p.city || (before.collection_kind ?? undefined) !== p.collectionKind
+      (before.city ?? undefined) !== p.city || (before.collection_kind ?? undefined) !== p.collectionKind ||
+      (before.active ?? true) !== (p.active ?? true)
     ) {
       res.updated += 1;
       if (o.record) await tx`insert into import_changes (batch_id, entity, ref, change, before, after) values (${batchId}, 'produtor', ${p.code}, 'alterado',
@@ -221,7 +224,7 @@ export async function applyProducersTx(
 
     const loc = await tx<Row[]>`
       insert into producer_locations (producer_id, lat, lon, source, batch_id)
-      values (${producerId}, ${p.location.lat}, ${p.location.lon}, 'produtor_kml', ${batchId})
+      values (${producerId}, ${p.location.lat}, ${p.location.lon}, ${p.origin === 'csv' ? 'produtor_csv' : 'produtor_kml'}, ${batchId})
       on conflict (producer_id, lat, lon) do nothing returning id`;
     if (loc.length) {
       res.newLocations += 1;

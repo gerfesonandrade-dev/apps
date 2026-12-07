@@ -53,15 +53,15 @@ export class MemoryData implements DataLayer {
   loadProducers(inputs: ProducerInput[], dataAsOf?: string): void {
     if (dataAsOf) this.dataAsOf = dataAsOf;
     for (const input of inputs) {
-      const { location, ...rest } = input;
+      const { location, active = true, origin: _origin, ...rest } = input;
       const existing = [...this.producers.values()].find((p) => p.code === input.code);
       if (existing) {
         const dup = existing.locations.some((l) => l.lat === location.lat && l.lon === location.lon);
         if (!dup) existing.locations.push(location);
-        Object.assign(existing, rest, { dataAsOf: this.dataAsOf });
+        Object.assign(existing, rest, { dataAsOf: this.dataAsOf, active });
       } else {
         const id = this.id('p');
-        this.producers.set(id, { ...rest, id, locations: [location], dataAsOf: this.dataAsOf, active: true });
+        this.producers.set(id, { ...rest, id, locations: [location], dataAsOf: this.dataAsOf, active });
       }
     }
   }

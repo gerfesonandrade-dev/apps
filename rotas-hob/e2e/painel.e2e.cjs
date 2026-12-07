@@ -198,7 +198,7 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
   });
   await test('F06-N2', 'arquivos inválidos: texto, XML qualquer, ZIP sem KML, KML sem rota nem produtor', async () => {
     const cases = [
-      ['nota.txt', Buffer.from('isto não é kml'), /não parece um arquivo KML/],
+      ['nota.txt', Buffer.from('isto não é kml'), /não parece um arquivo de rotas ou de produtores/],
       ['vazio.kml', Buffer.from('<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document></Document></kml>'), /rotas nem produtores/],
       ['sem.zip', mkZip({ 'leia.txt': 'oi' }), /nenhum arquivo \.kml/],
       ['xxe.kml', Buffer.from('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]><kml xmlns="http://www.opengis.net/kml/2.2"><Document>&a;</Document></kml>'), /./],
@@ -227,6 +227,22 @@ const COMMON_PAGES = ['/', '/produtores', '/rotas', '/mapa'];
     await click(A, 'Restaurar envio'); await A.waitForURL(/ok=restaurado/);
     await go(A, '/produtores?q=1200000001');
     ok(await A.getByText('MARIA DAS DORES').count(), 'não voltou');
+    clean(A);
+  });
+  await test('F06-H2', 'CSV do cadastro (SAP): conferir mostra inativos, aplicar tira o inativo da busca e nada pessoal fica guardado', async () => {
+    const csv = writeTmp('cadastro.csv', fs.readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'producers-csv', 'cadastro_exemplo.csv')));
+    await sendAndCheck(A, csv, '2026-12-06');
+    const id = batchId(A);
+    ok(await A.getByText('Produtores no arquivo').count(), 'sem o resumo de produtores');
+    ok(await A.getByText(/1 sem fornecer/).count(), 'sem a contagem de inativos');
+    ok(await A.getByText(/não são lidos nem guardados/).count(), 'sem o aviso de dados pessoais');
+    ok(!(await A.content()).match(/11122233344|exemplo\.invalid|79999990000/), 'dado pessoal na tela');
+    await axeOk(A);
+    await click(A, 'Aplicar envio'); await A.waitForURL(/ok=aplicado/);
+    await go(A, '/produtores?q=9000010001');
+    ok(await A.getByText('MARIA DE EXEMPLO').count(), 'produtor ativo não aparece');
+    await go(A, '/produtores?q=9000030001');
+    ok(!(await A.getByText(/DA ROÇA/).count()), 'produtor inativo aparece na busca');
     clean(A);
   });
   await test('F06-E1', 'duas abas aplicando o mesmo envio: uma aplica, a outra recebe "estado" e nada duplica', async () => {

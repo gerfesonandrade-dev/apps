@@ -249,3 +249,14 @@ Em aberto: ligar a parada ao cadastro do produtor responsável. Depende de ver, 
 ## TRP é travessia (2026-12-07)
 
 Confirmado pelo usuário: o código `-TRP` ("TRV- NSG") é travessia. Passa a ser do tipo **balsa**. `-PRBQ` (acostamento, posto) continua "apoio" genérico. Teste no parser; 286 testes.
+
+## Cadastro de produtores em CSV (2026-12-07)
+
+O export real de produtores não é um ZIP de KMLs: é um **CSV do SAP** (1.391 linhas, 106 colunas, vírgula decimal, duas colunas "SubRegião", linha de total no fim). O painel agora aceita esse CSV no mesmo envio (reconhece pelo cabeçalho; também em gzip e em Windows-1252).
+
+- **Privacidade:** o CSV traz CPF, RG, e-mail, telefone, data de nascimento e inscrição estadual. Só uma lista fechada de colunas é lida (`src/lib/import/producer-csv.ts`) e o que fica guardado entre "conferido" e "aplicado" é o CSV **já sem essas colunas** e só dos centros atendidos; o arquivo original enviado nunca é gravado. Teste confere que nenhum desses valores chega ao banco, às conferências ou à tela.
+- **Centros:** por padrão 5055 e 5059 (o 5059 aparece em 67 produtores das rotas); troca com `HOB_CENTROS="5055,5059"`. Os demais (5056, Paraná) são contados num aviso e deixados de fora.
+- **Ativo:** a coluna "Ativo" em branco coincide com "Interrupção de Fornecimento" preenchida; esses produtores ficam guardados mas somem da busca. Migração `0004`: restaurar um lote deixa de reativar todo mundo, e a origem da coordenada ganha `produtor_csv`.
+- **Resultado com o arquivo real:** 1.177 produtores nos centros atendidos (748 ativos, 429 sem fornecer), 0 sem coordenada válida, conferir 0,15 s, aplicar 1,2 s. Aplicando depois o KML de rotas real: 897 paradas de produtor, todas ligadas (680 produtores distintos, todos ativos), 0 "fora da base".
+- Em aberto: o código curto da Coleta Agregada (1992, 1993) não aparece em nenhuma coluna do CSV; só dá para casar pelo nome. F-031 e F-057 passam a "feito".
+- Verificação: 307 testes (21 novos), tsc, build e 33 casos e2e (novo: envio do CSV pela tela).

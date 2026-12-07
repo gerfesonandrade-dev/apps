@@ -4,6 +4,8 @@
 // Tudo aqui é defesa de entrada: limite de tamanho, de arquivos e de bytes descompactados.
 import { gunzipSync } from 'node:zlib';
 import { Unzip, UnzipInflate, UnzipPassThrough } from 'fflate';
+import { decodeText } from '../csv/parse';
+import { looksLikeProducerCsv } from './producer-csv';
 import { assertSafeXml, isSafeEntryName, MAX_KML_BYTES, UnsafeXmlError } from '../kml/safe';
 
 export class UploadError extends Error {
@@ -73,7 +75,7 @@ function unzipKmls(bytes: Uint8Array): UnpackedKml[] {
  * Devolve os KML (texto) de um envio. `gzip` é o que o navegador aplica antes de enviar;
  * ZIP/KMZ vêm como estão. Qualquer arquivo que não seja KML nem ZIP é recusado.
  */
-export function unpackUpload(filename: string, body: Uint8Array, opts: { gzip?: boolean } = {}): { kmls: UnpackedKml[]; raw: Uint8Array } {
+export function unpackUpload(filename: string, body: Uint8Array, opts: { gzip?: boolean } = {}): { kmls: UnpackedKml[]; raw: Uint8Array; csv?: string } {
   let raw = body;
   if (opts.gzip || isGzip(body)) {
     try {
@@ -90,7 +92,12 @@ export function unpackUpload(filename: string, body: Uint8Array, opts: { gzip?: 
     if (!kmls.length) throw new UploadError('O ZIP não tem nenhum arquivo .kml.');
   } else {
     const xml = Buffer.from(raw).toString('utf8').replace(/^﻿/, '');
-    if (!/<kml[\s>]/i.test(xml.slice(0, 4096))) throw new UploadError('Isto não parece um arquivo KML. Envie o .kml ou um .zip com KML dentro.');
+    if (!/<kml[\s>]/i.test(xml.slice(0, 4096))) {
+      // não é KML: pode ser o cadastro de produtores em CSV (exportação do SAP)
+      const text = decodeText(raw);
+      if (looksLikeProducerCsv(text)) return { kmls: [], raw, csv: text };
+      throw new UploadError('Isto não parece um arquivo de rotas ou de produtores. Envie o .kml de rotas, um .zip com KML de produtores ou o .csv do cadastro de produtores.');
+    }
     kmls = [{ name: filename, xml }];
   }
   for (const k of kmls) {

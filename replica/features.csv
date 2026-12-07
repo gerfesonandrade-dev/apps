@@ -29,7 +29,7 @@ F-027,rotas,Ver produtores da rota em sequência,must,B06,F04,paridade,yes,"bot:
 F-028,rotas,Baixar KML completo da rota com os bytes originais,must,B06,F04,paridade,yes,"bot e painel baixam o trecho da rota como veio, dentro de um <kml> válido (testado)"
 F-029,rotas,Distância e data de planejamento da rota,should,B06,F04,melhoria,yes,distância e data de planejamento na lista e na ficha da rota
 F-030,rotas,Rota no mapa com trajeto e paradas (painel),should,S10,F04,melhoria,yes,rotas: marco M2; mapa feito (M4)
-F-031,dados,Enviar ZIP ou KML e conferir sem aplicar,must,S03,F06,paridade,partial,rotas: validado com o arquivo real; produtores: só com fixtures (falta o ZIP real de produtores)
+F-031,dados,Enviar ZIP ou KML e conferir sem aplicar,must,S03,F06,paridade,yes,"rotas (KML) e produtores (CSV do SAP) validados com os arquivos reais, fora do repositório; ZIP/KML de produtores segue aceito"
 F-032,dados,Relatório da conferência com contagens e avisos,must,S04,F06,paridade,yes,"conferência com contagens, avisos e lista de mudanças (S04)"
 F-033,dados,Aplicar o envio e a busca já enxerga (sem espera de 5 min),must,S05,F06,paridade,yes,aplicar em uma transação; a rota nova vale na hora no painel
 F-034,dados,Arquivar e restaurar envios,must,S05,F07,paridade,yes,"arquivar e restaurar na tela do envio, usando hob_archive_batch/hob_restore_batch (testado)"
@@ -55,10 +55,11 @@ F-053,rotas,Abrir a rota inteira no mapa (link com as paradas),should,B06,F04,me
 F-054,acesso,Limite de buscas por usuário,should,B03,F02,melhoria,yes,30 buscas por minuto por usuário (configurável)
 F-055,plataforma,Registro de erros e alerta de falha na importação,should,S02,F06,melhoria,yes,"falha inesperada ao conferir/aplicar/arquivar/restaurar/descartar vai para a Auditoria (etapa, tipo e código do erro, nunca a mensagem), aviso no Início do administrador por 7 dias e mensagem no Telegram dos administradores; não cobre falha do cron nem do bot"
 F-056,privacidade,Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor),must,S05,F06,melhoria,partial,envio parado é apagado em 7 dias e o arquivo sai ao aplicar; Storage real e backups do provedor não testados
-F-057,plataforma,Testes de referência do importador com os KML reais,must,S03,F06,melhoria,partial,rotas: rodado com o KML real (fora do repositório); produtores: só localmente com 31 arquivos e fixtures; testes do repositório usam só fixtures fictícias
+F-057,plataforma,Testes de referência do importador com os KML reais,must,S03,F06,melhoria,yes,"rodado com o KML real de rotas e o CSV real de produtores (680 produtores das rotas, todos no CSV); testes do repositório usam só fixtures fictícias"
 F-058,acesso,Limitar o usuário a sub-regiões (adiado para depois da v1),could,S06,F05,melhoria,no,ainda não
 F-060,painel,"Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota)",must,S02,F06,pedido do usuário,partial,PC/NC sem motivo (a API não envia); sem nome de motorista (só placa); sem litros coletados
 F-061,painel,Menu lateral em trilho e busca rápida de produtor no topo,must,S02,F06,pedido do usuário,yes,
 F-062,painel,Conversa com o assistente SmartQuestion no painel (fechamento parcial),should,S02,F06,pedido do usuário,yes,"somente admin, comandos de leitura em lista fechada, 20 msgs/min"
 F-063,painel,Demais páginas no mesmo estilo do Início,should,S03-S13,F06,pedido do usuário,yes,todas as telas do painel no mesmo estilo; axe sem violações nos casos e2e
 F-064,privacidade,"Apagar produtor a pedido do titular (LGPD): cadastro, KML de rota, trajeto, paradas, conferências e buscas",must,S05,F06,melhoria,yes,somente admin; confirma digitando o código; código vai para a lista de bloqueio
+F-065,dados,Importar o cadastro de produtores em CSV (exportação do SAP) sem guardar dado pessoal,must,S03,F06,pedido do usuário,yes,"lê 106 colunas, vírgula decimal, centros 5055/5059 (HOB_CENTROS), Ativo em branco = inativo (some da busca, preservado ao arquivar/restaurar); CPF, RG, e-mail, telefone e nascimento nunca lidos nem guardados (arquivo guardado até aplicar já vem sem essas colunas)"
