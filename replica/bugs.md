@@ -1,7 +1,7 @@
 # Bugs: ROTAS HOB
 
 Só o que foi reproduzido. Gravidade: S1 perda de dado ou furo de segurança; S2 função quebrada sem contorno; S3 quebrado com contorno ou visivelmente errado; S4 cosmético.
-**Nenhum S1 aberto. Nenhum bug aberto.** (BUG-006, S1, achado e corrigido.)
+**Nenhum S1 aberto. Nenhum bug aberto.** (BUG-006, S1, e BUG-007, S2, achados e corrigidos.)
 
 ### BUG-001: 404 padrão do Next, em inglês e sem estilo, em rota e envio inexistentes
 
@@ -97,6 +97,28 @@ Actual: a função do banco só marcava o KML da rota para reescrita (`needs_scr
 Evidence: `tests/erase.test.ts` (7 casos, com Postgres): falhava em "KML não tem mais a coordenada" antes da limpeza do trajeto.
 Suspected cause: a rotina de reescrita nunca foi escrita; só o marcador existia.
 Status: fixed (erase.ts: reescreve KML guardado, tira o vértice do trajeto e da coluna `track`, anonimiza paradas soltas, apaga conferências e buscas; ficha do produtor com card de administrador e confirmação digitando o código; E2E LG-N1/LG-H1). Resta fora do banco: cópias do arquivo original no Storage (apagadas ao aplicar ou em 7 dias) e backups do provedor.
+
+### BUG-007: chat da TLC no painel aceitava callback montado à mão
+
+- Severity: S2 (subida de privilégio de administrador do painel para a TLC)
+- Flow / case: segurança, achado na revisão de 2026-12-07
+- Screen: conversa com a SmartQuestion (Início)
+
+Steps
+1. Como administrador, `POST /api/tlc/chat` com `{"callback": "<id de um botão que altera dado>"}`.
+
+Expected: só botões somente leitura, oferecidos pelo servidor àquela pessoa, são repassados.
+Actual: qualquer `callback` com letras, números, `_` e `-` até 48 caracteres era repassado à TLC.
+Evidence: `tests/tlc-chat-route.test.ts` (callback sem assinatura, com assinatura de outro usuário ou de outro texto é recusado com 400 e não chama a TLC).
+Status: fixed (botões assinados com HMAC ligado ao usuário)
+
+### BUG-008: `/ativar` sem limite de tentativas e sem cabeçalhos de segurança
+
+- Severity: S3
+- Flow / case: segurança, achado na revisão de 2026-12-07
+
+Actual: chutes ilimitados do código de ativação enquanto não existe administrador; respostas sem `X-Frame-Options`, CSP de moldura, `nosniff` e política de referência.
+Status: fixed (5 erros em 15 min por pessoa; cabeçalhos em `next.config.mjs`). Ver `replica/security-review.md`.
 
 ## A conferir (não reproduzido)
 

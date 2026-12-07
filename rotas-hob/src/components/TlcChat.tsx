@@ -3,7 +3,7 @@ import { MessageCircle, Send, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 interface Msg { who: 'eu' | 'tlc' | 'erro'; text: string }
-interface Btn { text: string; callback: string }
+interface Btn { text: string; callback: string; sig?: string }
 interface Ctx { open: (prefill?: string) => void }
 const ChatCtx = createContext<Ctx>({ open: () => {} });
 export const useTlcChat = () => useContext(ChatCtx);
@@ -33,7 +33,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
   }, [isOpen]);
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [msgs, busy]);
 
-  async function send(body: { text?: string; callback?: string }, shown: string) {
+  async function send(body: { text?: string; callback?: string; sig?: string }, shown: string) {
     if (busy) return;
     setBusy(true);
     setButtons([]);
@@ -90,7 +90,7 @@ export function TlcChatProvider({ children }: { children: ReactNode }) {
               {buttons.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {buttons.map((b) => (
-                    <button key={b.callback} type="button" onClick={() => send({ callback: b.callback }, b.text)} className="min-h-touch rounded-pill border border-border-input px-3 text-sm font-medium hover:bg-surface">{b.text}</button>
+                    <button key={b.callback} type="button" onClick={() => send({ callback: b.callback, ...(b.sig ? { sig: b.sig } : {}) }, b.text)} className="min-h-touch rounded-pill border border-border-input px-3 text-sm font-medium hover:bg-surface">{b.text}</button>
                   ))}
                 </div>
               )}

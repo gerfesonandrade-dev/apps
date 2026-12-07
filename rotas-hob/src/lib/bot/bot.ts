@@ -272,16 +272,25 @@ export function createBot({ token, data, config, botInfo, live }: Opts): Bot {
   });
 
   // Primeiro administrador: código de uso único guardado no servidor.
+  const activateMisses = new Map<number, number[]>();
   bot.command('ativar', async (ctx) => {
     const from = ctx.from;
     if (!from) return;
     const code = ctx.match.trim();
     await eraseUserMessage(ctx); // o código é segredo; não fica no histórico do chat
     const expected = config.bootstrapCode;
-    if (!expected || (await data.hasAdmin()) || !safeEqual(code, expected)) {
+    // chute de código: 5 erros por pessoa em 15 minutos bloqueiam novas tentativas (memória do processo)
+    const bad = (activateMisses.get(from.id) ?? []).filter((t) => now() - t < 900_000);
+    if (bad.length >= 5) {
       await reply(ctx, M.activateInvalid);
       return;
     }
+    if (!expected || (await data.hasAdmin()) || !safeEqual(code, expected)) {
+      activateMisses.set(from.id, [...bad, now()]);
+      await reply(ctx, M.activateInvalid);
+      return;
+    }
+    activateMisses.delete(from.id);
     let user = await data.getUserByTelegramId(from.id);
     if (!user) {
       user = await data.createUser({

@@ -33,6 +33,23 @@ describe('acesso e primeiro administrador', () => {
     expect(h.last()).toBe('Código inválido.');
   });
 
+  it('/ativar: cinco códigos errados bloqueiam a pessoa por 15 minutos, até o certo', async () => {
+    const h = makeHarness();
+    for (let i = 0; i < 5; i++) await h.say(7, `/ativar errado${i}`);
+    h.clear();
+    await h.say(7, `/ativar ${BOOT}`);
+    expect(h.last()).toBe('Código inválido.');
+    expect(await h.data.hasAdmin()).toBe(false);
+    h.advance(16 * 60_000);
+    await h.say(7, `/ativar ${BOOT}`);
+    expect(h.texts()).toContain('✅ Você é o administrador.');
+    // outra pessoa não herda o bloqueio
+    const g = makeHarness();
+    for (let i = 0; i < 5; i++) await g.say(7, `/ativar errado${i}`);
+    await g.say(8, `/ativar ${BOOT}`);
+    expect(g.texts()).toContain('✅ Você é o administrador.');
+  });
+
   it('sem BOOTSTRAP_ADMIN_CODE configurado, /ativar nunca funciona', async () => {
     const h = makeHarness({ config: { bootstrapCode: undefined } });
     await h.say(1, '/ativar qualquer');
