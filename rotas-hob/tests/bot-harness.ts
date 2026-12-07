@@ -9,7 +9,7 @@ export const BOOT = 'codigo-de-teste-unico';
 
 export interface Call { method: string; payload: Record<string, any> }
 
-export function makeHarness(opts: { failDelete?: boolean; data?: MemoryData; config?: Partial<Parameters<typeof createBot>[0]['config']> } = {}) {
+export function makeHarness(opts: { failDelete?: boolean; data?: MemoryData; config?: Partial<Parameters<typeof createBot>[0]['config']>; live?: (code: string) => Promise<string | undefined> } = {}) {
   let clock = Date.UTC(2026, 11, 6, 15, 0, 0); // 06/12/2026 12:00 em Brasília
   const data = opts.data ?? seededData({ now: () => clock });
   const calls: Call[] = [];
@@ -17,6 +17,7 @@ export function makeHarness(opts: { failDelete?: boolean; data?: MemoryData; con
   const bot: Bot = createBot({
     token: '123:TEST',
     data,
+    ...(opts.live ? { live: opts.live } : {}),
     botInfo: { id: 1, is_bot: true, first_name: 'hob', username: 'hob_bot', can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false, can_connect_to_business: false, has_main_web_app: false, has_topics_enabled: false, allows_users_to_create_topics: false } as any,
     config: { pepper: PEPPER, bootstrapCode: BOOT, now: () => clock, ...opts.config },
   });

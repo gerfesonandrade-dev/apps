@@ -1,13 +1,13 @@
-## Parity: 93.5 / 100
+## Parity: 93.8 / 100
 
-features 93.5  (63 counted, must-haves 36 of 41 done)
+features 93.8  (63 counted, must-haves 36 of 41 done)
 
 Not shippable yet: 5 must-have features are not done.
 
 ## By area, weakest first
 - plataforma                    70.0  (2 features)
 - privacidade                   83.3  (3 features)
-- dados                         86.7  (12 features)
+- dados                         88.3  (12 features)
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
 - acesso                        96.8  (12 features)
@@ -21,7 +21,7 @@ Not shippable yet: 5 must-have features are not done.
 - [must] privacidade: Retenção dos arquivos originais no Storage (apagar após N dias e ao apagar o produtor), partial
 - [should] rotas: Abrir a rota inteira no mapa (link com as paradas), partial
 - [could] acesso: Limitar o usuário a sub-regiões (adiado para depois da v1), no
-- [could] dados: Última coleta em tempo real pela API do SmartQuestion, no
+- [could] dados: Última coleta em tempo real pela API do SmartQuestion, partial
 ## Layout por tela
 
 Não calculado: não há capturas do original em `replica/screens/` (só as do clone, em `replica/clone-screens/`). O ROTAS HOB substitui um bot e um painel próprios, sem app público para comparar, então a paridade que importa é a de funções. Se houver capturas da versão 1.2.0, ponha-as em `replica/screens/` e rode o `imgdiff.py`.
@@ -50,5 +50,4 @@ Nenhum S1 ou S2 aberto (BUG-006, S1, foi corrigido).
 1. Rodar o importador com os KML reais e ajustar o que o formato real mostrar (fecha F-031, F-036, F-057).
 2. Testar com Supabase e Storage reais, incluindo RLS (fecha F-056).
 3. Limitar usuário a sub-regiões (F-058), só se a operação pedir.
-4. Última coleta em tempo real pela API do SmartQuestion (F-049).
 5. Registro de erros e alerta de falha de importação (F-055).

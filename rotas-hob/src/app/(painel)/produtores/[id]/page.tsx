@@ -12,6 +12,7 @@ import { fmtDate, liters } from '@/lib/bot/format';
 import { getData } from '@/lib/data';
 import { requirePanelUser } from '@/lib/panel';
 import { apagarProdutor } from './actions';
+import { liveCollectionFor, liveCollectionText } from '@/lib/tlc/live';
 
 export const metadata: Metadata = { title: 'Produtor' };
 
@@ -39,6 +40,7 @@ export default async function Produtor({ params, searchParams }: { params: Promi
   const p = await getData().getProducer(id);
   if (!p) notFound();
   const routes = await getData().getProducerRoutes(p.id);
+  const live = await liveCollectionFor(p.code);
   const validCount = p.locations.filter((l) => l.valid).length;
   return (
     <>
@@ -75,6 +77,7 @@ export default async function Produtor({ params, searchParams }: { params: Promi
             ))}
           </ul>
         } />
+        {live && <KV k="Última coleta (SmartQuestion)" v={liveCollectionText(live)} />}
         <KV k="Rotas" v={routes.length ? (
           <ul className="flex flex-col gap-1">
             {routes.map((r) => (

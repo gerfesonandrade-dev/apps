@@ -27,6 +27,8 @@ interface Opts {
   token: string;
   data: DataLayer;
   config: BotConfig;
+  /** última coleta do produtor no SmartQuestion (tempo real); opcional e nunca pode travar a ficha */
+  live?: (code: string) => Promise<string | undefined>;
   /** em testes: evita a chamada getMe. */
   botInfo?: ConstructorParameters<typeof Bot>[1] extends infer O ? (O extends { botInfo?: infer B } ? B : never) : never;
 }
@@ -39,7 +41,7 @@ function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function createBot({ token, data, config, botInfo }: Opts): Bot {
+export function createBot({ token, data, config, botInfo, live }: Opts): Bot {
   const now = config.now ?? Date.now;
   // Valores do painel (Configurações) valem sobre os do código; sem ajuste salvo, vale o padrão.
   let sessionMs = (config.sessionMinutes ?? 30) * 60_000;
@@ -437,7 +439,8 @@ export function createBot({ token, data, config, botInfo }: Opts): Bot {
       }
     }
     if (valid.length > 0) kb.text('Baixar KML', `t:${await mk('kml', { id: producer.id })}`);
-    await reply(ctx, ficha(producer, now(), routes), kb);
+    const liveText = await live?.(producer.code).catch(() => undefined);
+    await reply(ctx, ficha(producer, now(), routes, liveText), kb);
   }
 
   async function runSearch(ctx: Context, user: AppUser, q: string, offset: number): Promise<void> {

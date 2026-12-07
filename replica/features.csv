@@ -47,7 +47,7 @@ F-045,painel,Comando /painel envia o link só para o administrador,should,B08,F0
 F-046,painel,"Trilha de auditoria (quem autorizou, aplicou, apagou)",should,S12,F05,melhoria,yes,feito (M4)
 F-047,painel,"Configurações (tempo do PIN, página da busca)",could,S13,F02,melhoria,yes,feito (M5)
 F-048,painel,Mapa geral com todos os produtores e rotas,could,S11,F04,melhoria,yes,feito (M4): pontos de produtores e rota destacada
-F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,no,marco M3 a M5
+F-049,dados,Última coleta em tempo real pela API do SmartQuestion,could,B05,F03,melhoria,partial,"ficha do bot e do painel mostram a última coleta do SmartQuestion (hoje às HH:MM, litros se a API mandar, ou data e tempo sem coleta para quem está nas pendências); testado só contra um servidor SmartQuestion falso local, nunca contra a API real; produtor coletado há dias e fora da lista de pendências fica sem a linha"
 F-050,privacidade,Não importar CPF; apagar um produtor a pedido (LGPD) com lista de bloqueio contra reimportação,must,S07,F06,melhoria,yes,"CPF nunca é lido; apagar pela ficha (admin, confirma o código) remove cadastro, KML guardado, trajeto, paradas, conferências e buscas; código em lista de bloqueio"
 F-051,dados,Comparar o lote com o que está vigente (novos / alterados / ausentes) antes de aplicar,must,S04,F06,melhoria,yes,novos / alterados / ausentes antes de aplicar
 F-052,busca,"Buscar ponto de apoio (laticínio, lavador, balsa)",should,B03,F03,melhoria,yes,"""apoio balsa"", ""/apoio lavador"", ""apoio laticínios"" (tipo, nome ou código; todas as palavras); botões Mapa e Como chegar; apoio sem coordenada válida é avisado"

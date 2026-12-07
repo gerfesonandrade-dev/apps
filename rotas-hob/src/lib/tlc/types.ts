@@ -28,6 +28,17 @@ export interface CollectionRow { at: string; code: string; name?: string; route?
 export interface PendingRow { code: string; name: string; route?: string; hours: number; lastCollection?: string }
 export interface AttendanceRow { at: string; code: string; name?: string; route?: string; reason?: string; liters?: number }
 
+/** Última coleta de um produtor, como o SmartQuestion informa agora. */
+export interface LiveCollection {
+  /** "2026-12-06 08:12:00" (horário da Bahia, como a API manda) */
+  at: string;
+  liters?: number;
+  /** true quando a coleta é do dia operacional do snapshot */
+  today: boolean;
+  /** horas sem coleta, quando o produtor está na lista de pendências */
+  hoursWithout?: number;
+}
+
 export interface Snapshot {
   date: string; // ISO
   referenceAt: string; // "2026-12-06 17:26:36" (America/Bahia): até quando o TLC leu
@@ -39,6 +50,8 @@ export interface Snapshot {
   onRoute: RouteRow[];
   sos: RouteRow[];
   lastCollections: CollectionRow[];
+  /** última coleta por código de produtor (coletas de hoje e, para quem está pendente, a última conhecida) */
+  lastByCode: Record<string, LiveCollection>;
   over48: PendingRow[];
   over48Total: number;
   over72Total: number;

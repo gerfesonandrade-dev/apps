@@ -55,7 +55,7 @@ export function validLocations(p: Pick<Producer, 'locations'>): Coord[] {
   return p.locations.filter((l) => l.valid);
 }
 
-export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq: number }[]): string {
+export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq: number }[], liveCollection?: string): string {
   const out: string[] = [];
   out.push(`<b>${esc(p.name)}</b>`);
   out.push(
@@ -82,6 +82,7 @@ export function ficha(p: Producer, nowMs: number, routes?: { label: string; seq:
   const sup = p.fieldSupervisor?.name ? `Supervisor de campo: ${p.fieldSupervisor.name}` : undefined;
   const block = [stats.length ? stats.join(' · ') : undefined, lastLine, sup].filter(Boolean) as string[];
   if (block.length) out.push('', ...block.map(esc));
+  if (liveCollection) out.push(...(block.length ? [] : ['']), `Última coleta (SmartQuestion): ${esc(liveCollection)}`);
 
   if (routes) {
     out.push(

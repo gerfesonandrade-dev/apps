@@ -1,5 +1,5 @@
 import type {
-  AttendanceRow, PendingRow, Punctuality, RawAttendance, RawSnapshot, RawTrip, RouteRow, Snapshot, TripStatus,
+  AttendanceRow, LiveCollection, PendingRow, Punctuality, RawAttendance, RawSnapshot, RawTrip, RouteRow, Snapshot, TripStatus,
 } from './types';
 
 /** Tolerância da extensão do SmartQuestion para o horário de saída (minutos). */
@@ -109,6 +109,22 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
   const withL = raw.coletas.filter((c) => typeof c.liters === 'number');
   const collectedL = withL.length > 0 ? Math.round(withL.reduce((n, c) => n + (c.liters as number), 0)) : undefined;
 
+  // última coleta por produtor: o que foi coletado hoje vale mais; senão, a última que a lista de pendências conhece
+  const lastByCode: Record<string, LiveCollection> = {};
+  for (const c of raw.coletas) {
+    const at = c.end || c.start;
+    if (!at || !c.code) continue;
+    const cur = lastByCode[c.code];
+    if (!cur || at > cur.at) lastByCode[c.code] = { at, today: at.slice(0, 10) === date, ...(typeof c.liters === 'number' ? { liters: c.liters } : {}) };
+  }
+  for (const r of raw.pendencias.rows) {
+    if (lastByCode[r.code] || !r.last_collection) continue;
+    lastByCode[r.code] = {
+      at: r.last_collection, today: r.last_collection.slice(0, 10) === date,
+      ...(r.seconds_without_collection !== null ? { hoursWithout: Math.floor(r.seconds_without_collection / 3600) } : {}),
+    };
+  }
+
   const pendings: PendingRow[] = raw.pendencias.rows
     .filter((r) => r.seconds_without_collection !== null && r.seconds_without_collection >= HOURS_48)
     .map((r) => ({
@@ -133,6 +149,7 @@ export function buildSnapshot(raw: RawSnapshot): Snapshot {
     onRoute,
     sos,
     lastCollections,
+    lastByCode,
     over48: pendings.slice(0, 8),
     over48Total: pendings.length,
     over72Total,

@@ -1,6 +1,7 @@
 import type { Bot } from 'grammy';
 import { getData } from '../data';
 import { createBot } from './bot';
+import { liveCollectionFor, liveCollectionText } from '../tlc/live';
 
 const g = globalThis as unknown as { __hobBot?: Bot };
 
@@ -13,6 +14,7 @@ export function getBot(): Bot {
   g.__hobBot = createBot({
     token,
     data: getData(),
+    live: async (code) => { const l = await liveCollectionFor(code); return l ? liveCollectionText(l) : undefined; },
     config: { pepper, bootstrapCode: process.env.BOOTSTRAP_ADMIN_CODE || undefined, panelUrl: process.env.APP_URL || undefined },
   });
   return g.__hobBot;
