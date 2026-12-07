@@ -136,7 +136,7 @@ export function supportKind(raw: string): SupportKind {
   if (/(^|[^A-Z])LAT([^A-Z]|$)|LATIC/.test(n)) return 'laticinio';
   if (/LVD|LAVADOR/.test(n)) return 'lavador';
   if (/BALSA/.test(n)) return 'balsa';
-  if (/GARAGEM/.test(n)) return 'garagem';
+  if (/GARAGEM/.test(n) || /^[A-Z]{2,5}\d{2,4}-GAR\b/.test(n)) return 'garagem';
   return 'apoio';
 }
 
@@ -155,7 +155,8 @@ function routeFromFolder(xml: string, s: Span, name: string, issues: ParseIssue[
   const meta = parseRouteFolderName(name);
   if (!meta) return null;
   const label = meta.suffix ? `${meta.code} ${meta.suffix}` : meta.code;
-  const kmlXml = xml.slice(s.start, s.end);
+  // o CPF que vem nas descrições dos produtores nunca é guardado nem entregue no download
+  const kmlXml = stripCpf(xml.slice(s.start, s.end)).xml;
   const tree = kmlParser.parse(kmlXml) as { Folder?: Obj[] };
   const root = tree.Folder?.[0];
   if (!root) throw new Error(`KML da rota ${label} não pôde ser lido`);
@@ -178,6 +179,9 @@ function routeFromFolder(xml: string, s: Span, name: string, issues: ParseIssue[
       stops.push({ seq, kind: 'produtor', nameRaw, code: producer.code, name: producer.name, coord });
     } else {
       const sp = splitSupportName(nameRaw || 'SEM NOME');
+      if (/^\d{1,5}\s+-\s+\S/.test(nameRaw)) {
+        issues.push({ severity: 'info', code: 'APOIO_COM_CODIGO_NUMERICO', ref: label, message: `Parada ${seq} da rota ${label} tem código só de números curto (${nameRaw.split(/\s+-\s+/)[0]}) e foi tratada como ponto de apoio. Se for um produtor, confira o código.` });
+      }
       stops.push({ seq, kind: 'apoio', nameRaw, ...(sp.code ? { code: sp.code } : {}), name: sp.name, supportKind: supportKind(nameRaw), coord });
     }
   }
@@ -307,5 +311,17 @@ export function scrubTrackPoints(xml: string, pts: readonly GeoPoint[]): { xml: 
       return `${a}${keep.join(' ')}${b}`;
     }),
   );
+  return { xml: out, removed };
+}
+
+const CPF_IN_TEXT = /(CPF\s*:\s*)(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})/g;
+
+/** Troca o número depois de "CPF:" por "removido" (LGPD: o sistema não precisa dele e não o guarda). */
+export function stripCpf(xml: string): { xml: string; removed: number } {
+  let removed = 0;
+  const out = xml.replace(CPF_IN_TEXT, (_m, label: string) => {
+    removed += 1;
+    return `${label}removido`;
+  });
   return { xml: out, removed };
 }

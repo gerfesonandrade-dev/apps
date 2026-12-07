@@ -25,7 +25,7 @@ O ROTAS HOB ajuda a operação de coleta de leite do centro 5055 a consultar pro
 | Produtor | **Coordenada geográfica** da propriedade (equivale ao local de residência/trabalho) | KML de produtores e de rotas | Montar rota, mapa e busca por proximidade |
 | Produtor | Nome e coordenada dentro dos KML de rota guardados e das conferências de envio | KML | Histórico de versões da rota e conferência |
 
-**O CPF vem no KML de produtores, mas o sistema nunca o importa nem o guarda.** `[confirmar a mesma garantia no arquivo original, ver item 6]`
+**O CPF vem nos KML de produtores e nos de rotas, mas o sistema nunca o importa nem o guarda:** nos de rotas o número é trocado por "removido" antes de guardar o KML. O arquivo original enviado fica guardado só até ser aplicado (ou 7 dias, se ninguém aplicar) e pode ter o CPF nesse intervalo. `[confirmar a mesma garantia no Storage real, ver item 6]`
 
 ## 4. Base legal (a confirmar pelo jurídico)
 

@@ -1,7 +1,7 @@
 # Bugs: ROTAS HOB
 
 Só o que foi reproduzido. Gravidade: S1 perda de dado ou furo de segurança; S2 função quebrada sem contorno; S3 quebrado com contorno ou visivelmente errado; S4 cosmético.
-**Nenhum S1 aberto. Nenhum bug aberto.** (BUG-006, S1, e BUG-007, S2, achados e corrigidos.)
+**Nenhum S1 aberto. Nenhum bug aberto.** (BUG-006 e BUG-009, S1, e BUG-007, S2, achados e corrigidos.)
 
 ### BUG-001: 404 padrão do Next, em inglês e sem estilo, em rota e envio inexistentes
 
@@ -120,10 +120,28 @@ Status: fixed (botões assinados com HMAC ligado ao usuário)
 Actual: chutes ilimitados do código de ativação enquanto não existe administrador; respostas sem `X-Frame-Options`, CSP de moldura, `nosniff` e política de referência.
 Status: fixed (5 erros em 15 min por pessoa; cabeçalhos em `next.config.mjs`). Ver `replica/security-review.md`.
 
+### BUG-009: CPF dos produtores ficava guardado e saía no download do KML de rota
+
+- Severity: S1 (dado pessoal exposto a todo usuário com acesso)
+- Flow / case: privacidade; achado ao rodar o importador com o export real de rotas (2026-12-07)
+- Screen: download do KML da rota (painel e bot)
+- Build: antes da correção
+
+Steps
+1. Enviar o export real de rotas (cada parada de produtor traz `CPF: <11 dígitos>` na descrição; 900 ocorrências no arquivo).
+2. Aplicar o envio e baixar o KML de uma rota.
+
+Expected: o CPF nunca é guardado nem entregue (política: "CPF nunca é guardado").
+Actual: o KML da rota era guardado como veio, para o download fiel; o CPF ia junto e qualquer usuário ativo o recebia. A conferência só avisava ("info") que o arquivo trazia CPF.
+Evidence: `tests/cpf.test.ts`; no arquivo real, 0 ocorrências de CPF no KML guardado, nas paradas e nos avisos depois da correção.
+Status: fixed (o número depois de "CPF:" vira "removido" ao ler a rota, antes de guardar; o hash é do texto já sem CPF, então mudar só o CPF não cria versão nova; a limpeza diária reescreve KML antigo que ainda tenha CPF). O arquivo original enviado fica no banco só até aplicar ou 7 dias.
+
 ## A conferir (não reproduzido)
 
 - Aviso de hidratação sobre `caret-color` nas capturas do Playwright: parece artefato do navegador automatizado, não aparece no console dos casos e2e.
 - Os tiles do OpenStreetMap não carregam neste ambiente (sem internet); o fundo ficou cinza nas capturas. Conferir no navegador real.
 - O Next devolve status 200 (e não 404) nas páginas de "não encontrado" dentro do painel, porque a página já começou a transmitir. A tela é a certa; só o código HTTP difere. Sem efeito para quem usa; relevante só para robôs.
 - Falha intermitente em `tests/producers-import.test.ts` (2 testes esperavam 0 produtor ou 0 arquivo e acharam 1) em 2 de cerca de 15 execuções completas, sem causa achada; 3 repetições seguidas passaram. Suspeita: algo assíncrono de um arquivo de teste anterior escrevendo no mesmo banco. Se voltar, rodar o arquivo isolado e com `--sequence.shuffle=false`.
-- Formato real dos KML de rotas e de produtores (nomes dos arquivos, quantidade, distância, tipo dos apoios): nunca esteve neste ambiente.
+- Formato real do KML de **produtores** em ZIP (nomes dos arquivos, quantidade): ainda não esteve neste ambiente. O de rotas já foi testado (BUG-009).
+- Paradas de rota com código de 4 dígitos e nome de pessoa (3 no export real) viram "apoio" com um aviso de conferência; confirmar com a operação o que são.
+- Tipos `TRP` ("TRV- NSG") e `PRBQ` ("ACOST …", "POSTO …") dos apoios ficam como "apoio" genérico; confirmar se `TRP` é travessia (balsa).

@@ -1,20 +1,19 @@
-## Parity: 93.8 / 100
+## Parity: 94.7 / 100
 
-features 93.8  (63 counted, must-haves 36 of 41 done)
+features 94.7  (63 counted, must-haves 37 of 41 done)
 
-Not shippable yet: 5 must-have features are not done.
+Not shippable yet: 4 must-have features are not done.
 
 ## By area, weakest first
 - plataforma                    70.0  (2 features)
 - privacidade                   83.3  (3 features)
-- dados                         88.3  (12 features)
+- dados                         93.3  (12 features)
 - rotas                         94.4  (7 features)
 - painel                        94.4  (12 features)
 - acesso                        96.8  (12 features)
 - busca                        100.0  (15 features)
 
 ## Missing, in build order
-- [must] dados: Aceitar o export combinado do SmartQuestion (várias rotas num KML), partial
 - [must] dados: Enviar ZIP ou KML e conferir sem aplicar, partial
 - [must] painel: Início com a operação do dia (saídas, % coletado, atrasos, 48h+, PC/NC, SOS, em rota), partial
 - [must] plataforma: Testes de referência do importador com os KML reais, partial

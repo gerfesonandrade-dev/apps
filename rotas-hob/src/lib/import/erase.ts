@@ -5,7 +5,7 @@
 //     foi importada) e apaga dos registros de conferência o que mostrava nome e coordenada dele;
 //  3. reescreve já os KML de rota guardados, sem o ponto dele (o download não pode devolver o dado).
 import type postgres from 'postgres';
-import { nearAny, scrubProducers, scrubTrackPoints, type GeoPoint } from '../kml/routes';
+import { nearAny, scrubProducers, scrubTrackPoints, stripCpf, type GeoPoint } from '../kml/routes';
 
 type Sql = postgres.Sql;
 type Row = Record<string, any>;
@@ -26,9 +26,10 @@ const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  */
 export async function scrubPendingRoutes(sql: Sql, homes: readonly GeoPoint[] = []): Promise<number> {
   const erased = new Set<string>((await sql<Row[]>`select code from producer_erasures`).map((r) => r.code));
-  const rows = await sql<Row[]>`select id, kml_xml, extensions.st_astext(track) as wkt from route_versions where needs_scrub for update`;
+  const rows = await sql<Row[]>`select id, kml_xml, extensions.st_astext(track) as wkt from route_versions
+    where needs_scrub or kml_xml ~ 'CPF\\s*:\\s*[0-9]' for update`;
   for (const r of rows) {
-    const { xml: noPm } = scrubProducers(r.kml_xml, erased);
+    const { xml: noPm } = scrubProducers(stripCpf(r.kml_xml).xml, erased);
     const { xml } = scrubTrackPoints(noPm, homes);
     let wkt: string | null = r.wkt ?? null;
     if (wkt && homes.length) {

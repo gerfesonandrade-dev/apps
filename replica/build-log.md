@@ -228,3 +228,14 @@ Verificação: 273 testes (6 novos), tsc, build, 32 casos e2e, e uma conferênci
 ## Revisão de segurança (2026-12-07)
 
 Revisão manual do acesso, sessão, entradas, SQL, arquivos, segredos e dependências (relatório em `replica/security-review.md`). Dois achados corrigidos com teste: o chat da TLC no painel repassava qualquer `callback` (um administrador do painel podia montar um que altera dado; agora cada botão sai assinado e o resto é recusado) e `/ativar` não limitava tentativas (5 erros em 15 min bloqueiam). Mais cabeçalhos de segurança (moldura, `nosniff`, referência, permissões). `npm audit` limpo. 277 testes, tsc, build, 32 casos e2e. Riscos que só o ambiente real resolve: RLS no Supabase, limites em memória em vários servidores, CSP de scripts.
+
+## Primeiro teste com o export real de rotas (2026-12-07)
+
+Rodei o importador no export real de rotas enviado (5,7 MB; 1 MB em gzip, cabe no limite de 4 MB): **59 rotas, 1.157 paradas (897 de produtor, 260 de apoio), 680 produtores distintos, 59 trajetos com distância e data, 0 erros**. Conferir leva 0,35 s e aplicar 0,7 s. O arquivo e os dados dele ficaram fora do repositório e o banco de desenvolvimento foi esvaziado depois.
+
+Três achados:
+1. **BUG-009 (S1):** cada parada de produtor traz `CPF: <11 dígitos>` e o sistema guardava e entregava isso no download da rota. Agora o CPF é removido ao ler (e a limpeza diária limpa KML antigo).
+2. Código `-GAR` (`NSG014-GAR - …`) agora é garagem mesmo sem a palavra no nome (7 garagens, antes contadas como apoio genérico).
+3. 3 paradas com código de 4 dígitos e nome de pessoa viraram "apoio"; a conferência agora avisa (`APOIO_COM_CODIGO_NUMERICO`) para o administrador confirmar com a operação.
+
+Ainda sem o KML/ZIP real de **produtores**: por isso F-031 e F-057 seguem parciais. Verificação: 284 testes (7 novos), tsc.

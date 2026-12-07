@@ -141,7 +141,7 @@ export async function createBatch(sql: Sql, input: BatchInput): Promise<{ id: st
   if (input.kmls.some((k) => CPF.test(k.xml))) {
     issues.push({
       severity: 'info', code: 'CPF_NO_KML',
-      message: 'O arquivo de rotas traz CPF nas descrições. O KML de cada rota é guardado como veio (para o download fiel); o CPF não é lido nem usado em nenhuma outra parte.',
+      message: 'O arquivo de rotas traz CPF nas descrições dos produtores. O CPF é removido do KML guardado (e do download) e não é lido nem usado em nenhuma outra parte.',
     });
   }
   const count = (s: ParseIssue['severity']) => issues.filter((i) => i.severity === s).length;

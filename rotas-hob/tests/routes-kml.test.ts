@@ -54,6 +54,9 @@ describe('apoios e distância', () => {
     expect(supportKind('BALSA TESTE')).toBe('balsa');
     expect(supportKind('GARAGEM EXEMPLO')).toBe('garagem');
     expect(supportKind('POSTO EXEMPLO')).toBe('apoio');
+    // formato real do export: o código com sufixo -GAR vale mesmo sem a palavra garagem no nome
+    expect(supportKind('XYZ014-GAR - GAR COOPERATIVA EXEMPLO')).toBe('garagem');
+    expect(supportKind('XYZ013-PRBQ - ACOSTAMENTO EXEMPLO')).toBe('apoio');
   });
   it('separa código e nome do apoio só quando o nome traz um código', () => {
     expect(splitSupportName('LAT-TST - LATICINIO TESTE')).toEqual({ code: 'LAT-TST', name: 'LATICINIO TESTE' });
@@ -184,5 +187,22 @@ describe('limpeza de produtor apagado (LGPD)', () => {
   it('sem códigos, devolve o texto igual', () => {
     const route = parseRoutesKml(FIXTURE).routes[0]!;
     expect(scrubProducers(route.kmlXml, new Set())).toEqual({ xml: route.kmlXml, removed: 0 });
+  });
+});
+
+describe('parada com código curto só de números (formato real do export)', () => {
+  const kml = FIXTURE.replace(/(<Placemark><name>)LAT-TST - LATICINIO TESTE(<\/name>)/, '$11993 - PESSOA EXEMPLO$2');
+  it('continua apoio, mas a conferência avisa para o administrador olhar', () => {
+    const { routes, issues } = parseRoutesKml(kml);
+    const st = routes.flatMap((r) => r.stops).find((x) => x.nameRaw === '1993 - PESSOA EXEMPLO')!;
+    expect(st.kind).toBe('apoio');
+    const i = issues.filter((x) => x.code === 'APOIO_COM_CODIGO_NUMERICO');
+    expect(i.length).toBeGreaterThan(0);
+    expect(i[0]).toMatchObject({ severity: 'info' });
+    expect(i[0]!.message).toContain('1993');
+    expect(i[0]!.message).not.toContain('PESSOA');
+  });
+  it('nome de apoio comum não gera esse aviso', () => {
+    expect(parseRoutesKml(FIXTURE).issues.filter((x) => x.code === 'APOIO_COM_CODIGO_NUMERICO')).toEqual([]);
   });
 });
