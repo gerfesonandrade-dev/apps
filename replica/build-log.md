@@ -260,3 +260,9 @@ O export real de produtores não é um ZIP de KMLs: é um **CSV do SAP** (1.391 
 - **Resultado com o arquivo real:** 1.177 produtores nos centros atendidos (748 ativos, 429 sem fornecer), 0 sem coordenada válida, conferir 0,15 s, aplicar 1,2 s. Aplicando depois o KML de rotas real: 897 paradas de produtor, todas ligadas (680 produtores distintos, todos ativos), 0 "fora da base".
 - Em aberto: o código curto da Coleta Agregada (1992, 1993) não aparece em nenhuma coluna do CSV; só dá para casar pelo nome. F-031 e F-057 passam a "feito".
 - Verificação: 307 testes (21 novos), tsc, build e 33 casos e2e (novo: envio do CSV pela tela).
+
+## Extensão TLC v1.2.0 e leitor da Base de Dados (2026-12-07)
+
+O movimento real ("Base de Dados", .xlsm com 31 dias) traz o que a API não mandava: litros (`Volume 1`/`Volume 2`) e motivo de PC/NC (`Justificativa PC/NC`). A extensão do SmartQuestion passou a gerar esse relatório (Filtrar → segundo Gerar Excel → "Coleta / NaoColeta / PreColeta - Base de Dados") além do Excel da grade, com uma autorização de download por arquivo. O código da extensão não está neste repositório (traz a lógica de senha do monitor); foi entregue como ZIP.
+
+Aqui ficou `gssis/base-dados/`: leitor PHP autônomo, em fluxo, testado com o arquivo real (14.467 atendimentos, 9,1 milhões de L) e com fixtures fictícias (20 verificações). Falta ligar no servidor do GS SIS (precisa do fonte) e trocar a senha previsível da extensão por token.
