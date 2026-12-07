@@ -56,7 +56,8 @@ export interface ProducerRoute {
   routeId?: string;
 }
 
-export type SupportKind = 'apoio' | 'laticinio' | 'lavador' | 'balsa' | 'garagem' | 'outro';
+/** `agregada`: parada de coleta agregada (produtor responsável por outros). Só existe na parada; não vira ponto de apoio. */
+export type SupportKind = 'apoio' | 'laticinio' | 'lavador' | 'balsa' | 'garagem' | 'outro' | 'agregada';
 
 /** Aviso ou erro achado ao ler um arquivo; vira uma linha de import_issues. */
 export interface ParseIssue {

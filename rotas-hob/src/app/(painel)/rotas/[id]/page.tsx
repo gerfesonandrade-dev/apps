@@ -18,7 +18,7 @@ import { requirePanelUser } from '@/lib/panel';
 export const metadata: Metadata = { title: 'Rota' };
 export const dynamic = 'force-dynamic';
 
-const SUPPORT: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio' };
+const SUPPORT: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio', agregada: 'Coleta agregada' };
 
 export default async function Rota({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePanelUser();

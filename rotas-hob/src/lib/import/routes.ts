@@ -125,7 +125,7 @@ export async function planRoutes(sql: Sql, routes: RouteInput[]): Promise<Routes
   // apoios novos
   const apoios = new Map<string, { name: string; lat: number; lon: number }>();
   for (const r of routes) for (const s of r.stops) {
-    if (s.kind === 'apoio' && s.coord) apoios.set(`${s.name}|${key(s.coord.lat, s.coord.lon)}`, { name: s.name, lat: s.coord.lat, lon: s.coord.lon });
+    if (s.kind === 'apoio' && s.supportKind !== 'agregada' && s.coord) apoios.set(`${s.name}|${key(s.coord.lat, s.coord.lon)}`, { name: s.name, lat: s.coord.lat, lon: s.coord.lon });
   }
   let apoiosNovos = 0;
   if (apoios.size) {
@@ -225,7 +225,7 @@ export async function applyRoutes(tx: Sql, batchId: string, routes: RouteInput[]
     for (const s of r.stops) {
       const isErased = s.kind === 'produtor' && !!s.code && erased.has(s.code);
       const pid = s.kind === 'produtor' && s.code && !isErased ? (producerId.get(s.code) ?? null) : null;
-      const spid = s.kind === 'apoio' && s.coord ? await supportId({ name: s.name, ...(s.code ? { code: s.code } : {}), ...(s.supportKind ? { supportKind: s.supportKind } : {}), coord: s.coord }) : null;
+      const spid = s.kind === 'apoio' && s.supportKind !== 'agregada' && s.coord ? await supportId({ name: s.name, ...(s.code ? { code: s.code } : {}), ...(s.supportKind ? { supportKind: s.supportKind } : {}), coord: s.coord }) : null;
       rows.push({
         route_version_id: versionId, seq: s.seq, kind: s.kind,
         producer_id: pid, support_point_id: spid,

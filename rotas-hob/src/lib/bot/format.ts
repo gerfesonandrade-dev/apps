@@ -145,7 +145,7 @@ ${marks}
 `;
 }
 
-const SUPPORT_LABEL: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio' };
+const SUPPORT_LABEL: Record<SupportKind, string> = { apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Apoio', agregada: 'Coleta agregada' };
 
 /** Resumo da rota para o Telegram. */
 export function routeSummary(r: RouteDetail, nowMs: number): string {

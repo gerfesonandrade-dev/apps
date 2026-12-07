@@ -1,7 +1,7 @@
 import type { SupportKind } from './types';
 
 export const SUPPORT_KIND_LABEL: Record<SupportKind, string> = {
-  apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Outro',
+  apoio: 'Apoio', laticinio: 'Laticínio', lavador: 'Lavador', balsa: 'Balsa', garagem: 'Garagem', outro: 'Outro', agregada: 'Coleta agregada',
 };
 
 /** Palavras da busca de apoio, sem acento e no singular simples ("laticínios" acha "laticinio"). */

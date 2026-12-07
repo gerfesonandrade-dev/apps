@@ -214,7 +214,7 @@ export class MemoryData implements DataLayer {
     const byKey = new Map<string, SupportPointView>();
     for (const { detail } of this.routeStore.values()) {
       for (const s of detail.stops) {
-        if (s.kind !== 'apoio' || !s.coord) continue;
+        if (s.kind !== 'apoio' || s.supportKind === 'agregada' || !s.coord) continue;
         const k = `${s.name}|${s.coord.lat}|${s.coord.lon}`;
         if (!byKey.has(k)) byKey.set(k, { id: `s-${byKey.size + 1}`, ...(s.code ? { code: s.code } : {}), name: s.name, kind: s.supportKind ?? 'apoio', lat: s.coord.lat, lon: s.coord.lon, valid: s.coord.valid });
       }

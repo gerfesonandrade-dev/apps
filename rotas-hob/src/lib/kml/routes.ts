@@ -132,6 +132,8 @@ export function parseDistanceKm(desc: string | undefined): number | undefined {
 }
 
 export function supportKind(raw: string): SupportKind {
+  // "1993 - NOME": código curto de números = produtor responsável por outros (coleta agregada)
+  if (/^\s*\d{1,5}\s+-\s+\S/.test(raw)) return 'agregada';
   const n = raw.toUpperCase();
   if (/(^|[^A-Z])LAT([^A-Z]|$)|LATIC/.test(n)) return 'laticinio';
   if (/LVD|LAVADOR/.test(n)) return 'lavador';
@@ -179,8 +181,8 @@ function routeFromFolder(xml: string, s: Span, name: string, issues: ParseIssue[
       stops.push({ seq, kind: 'produtor', nameRaw, code: producer.code, name: producer.name, coord });
     } else {
       const sp = splitSupportName(nameRaw || 'SEM NOME');
-      if (/^\d{1,5}\s+-\s+\S/.test(nameRaw)) {
-        issues.push({ severity: 'info', code: 'APOIO_COM_CODIGO_NUMERICO', ref: label, message: `Parada ${seq} da rota ${label} tem código só de números curto (${nameRaw.split(/\s+-\s+/)[0]}) e foi tratada como ponto de apoio. Se for um produtor, confira o código.` });
+      if (supportKind(nameRaw) === 'agregada') {
+        issues.push({ severity: 'info', code: 'COLETA_AGREGADA', ref: label, message: `Parada ${seq} da rota ${label} é de coleta agregada (produtor responsável por outros), código ${nameRaw.split(/\s+-\s+/)[0]}. Fica na rota como parada, fora da lista de pontos de apoio.` });
       }
       stops.push({ seq, kind: 'apoio', nameRaw, ...(sp.code ? { code: sp.code } : {}), name: sp.name, supportKind: supportKind(nameRaw), coord });
     }

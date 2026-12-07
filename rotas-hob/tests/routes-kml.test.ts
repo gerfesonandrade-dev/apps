@@ -190,19 +190,21 @@ describe('limpeza de produtor apagado (LGPD)', () => {
   });
 });
 
-describe('parada com código curto só de números (formato real do export)', () => {
+describe('coleta agregada: parada com código curto de números (formato real do export)', () => {
   const kml = FIXTURE.replace(/(<Placemark><name>)LAT-TST - LATICINIO TESTE(<\/name>)/, '$11993 - PESSOA EXEMPLO$2');
-  it('continua apoio, mas a conferência avisa para o administrador olhar', () => {
+  it('é uma parada de coleta agregada, não um laticínio nem um apoio comum, e a conferência registra', () => {
+    expect(supportKind('1993 - PESSOA EXEMPLO')).toBe('agregada');
     const { routes, issues } = parseRoutesKml(kml);
     const st = routes.flatMap((r) => r.stops).find((x) => x.nameRaw === '1993 - PESSOA EXEMPLO')!;
-    expect(st.kind).toBe('apoio');
-    const i = issues.filter((x) => x.code === 'APOIO_COM_CODIGO_NUMERICO');
+    expect(st).toMatchObject({ kind: 'apoio', supportKind: 'agregada', code: '1993' });
+    const i = issues.filter((x) => x.code === 'COLETA_AGREGADA');
     expect(i.length).toBeGreaterThan(0);
     expect(i[0]).toMatchObject({ severity: 'info' });
     expect(i[0]!.message).toContain('1993');
     expect(i[0]!.message).not.toContain('PESSOA');
   });
-  it('nome de apoio comum não gera esse aviso', () => {
-    expect(parseRoutesKml(FIXTURE).issues.filter((x) => x.code === 'APOIO_COM_CODIGO_NUMERICO')).toEqual([]);
+  it('nome de apoio comum não gera esse registro, e código de produtor de 10 dígitos continua produtor', () => {
+    expect(parseRoutesKml(FIXTURE).issues.filter((x) => x.code === 'COLETA_AGREGADA')).toEqual([]);
+    expect(supportKind('1200000001 - FULANO')).not.toBe('agregada');
   });
 });
