@@ -143,4 +143,3 @@ Status: fixed (o número depois de "CPF:" vira "removido" ao ler a rota, antes d
 - O Next devolve status 200 (e não 404) nas páginas de "não encontrado" dentro do painel, porque a página já começou a transmitir. A tela é a certa; só o código HTTP difere. Sem efeito para quem usa; relevante só para robôs.
 - Falha intermitente em `tests/producers-import.test.ts` (2 testes esperavam 0 produtor ou 0 arquivo e acharam 1) em 2 de cerca de 15 execuções completas, sem causa achada; 3 repetições seguidas passaram. Suspeita: algo assíncrono de um arquivo de teste anterior escrevendo no mesmo banco. Se voltar, rodar o arquivo isolado e com `--sequence.shuffle=false`.
 - Formato real do KML de **produtores** em ZIP (nomes dos arquivos, quantidade): ainda não esteve neste ambiente. O de rotas já foi testado (BUG-009).
-- Tipos `TRP` ("TRV- NSG") e `PRBQ` ("ACOST …", "POSTO …") dos apoios ficam como "apoio" genérico; confirmar se `TRP` é travessia (balsa).

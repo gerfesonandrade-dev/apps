@@ -137,7 +137,8 @@ export function supportKind(raw: string): SupportKind {
   const n = raw.toUpperCase();
   if (/(^|[^A-Z])LAT([^A-Z]|$)|LATIC/.test(n)) return 'laticinio';
   if (/LVD|LAVADOR/.test(n)) return 'lavador';
-  if (/BALSA/.test(n)) return 'balsa';
+  // código com sufixo -TRP ("TRV- NSG"): travessia, tratada como balsa
+  if (/BALSA/.test(n) || /^[A-Z]{2,5}\d{2,4}-TRP\b/.test(n)) return 'balsa';
   if (/GARAGEM/.test(n) || /^[A-Z]{2,5}\d{2,4}-GAR\b/.test(n)) return 'garagem';
   return 'apoio';
 }

@@ -245,3 +245,7 @@ Ainda sem o KML/ZIP real de **produtores**: por isso F-031 e F-057 seguem parcia
 O usuário confirmou: parada com código curto de números ("1993 - NOME") é o produtor responsável por outros produtores agregados (**Coleta Agregada**). Antes eu a tratava como ponto de apoio, o que colocava o nome de uma pessoa na lista de apoios (busca do bot e mapa de apoios). Agora o tipo de parada é `agregada` ("Coleta agregada" na rota, no bot e no painel): continua na rota, na posição e com a coordenada dela, mas **não vira ponto de apoio** (nada em `support_points`, nada na busca de apoio). A conferência registra uma linha informativa `COLETA_AGREGADA` por parada, sem o nome. No export real: 14 pontos de apoio (eram 16) e 3 paradas agregadas. Testes: parser, memória e Postgres (286 no total).
 
 Em aberto: ligar a parada ao cadastro do produtor responsável. Depende de ver, no ZIP real de produtores, se o código curto aparece lá (por exemplo como código do fornecedor).
+
+## TRP é travessia (2026-12-07)
+
+Confirmado pelo usuário: o código `-TRP` ("TRV- NSG") é travessia. Passa a ser do tipo **balsa**. `-PRBQ` (acostamento, posto) continua "apoio" genérico. Teste no parser; 286 testes.

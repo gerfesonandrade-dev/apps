@@ -57,6 +57,7 @@ describe('apoios e distância', () => {
     // formato real do export: o código com sufixo -GAR vale mesmo sem a palavra garagem no nome
     expect(supportKind('XYZ014-GAR - GAR COOPERATIVA EXEMPLO')).toBe('garagem');
     expect(supportKind('XYZ013-PRBQ - ACOSTAMENTO EXEMPLO')).toBe('apoio');
+    expect(supportKind('XYZ012-TRP - TRV- EXEMPLO')).toBe('balsa'); // TRP = travessia
   });
   it('separa código e nome do apoio só quando o nome traz um código', () => {
     expect(splitSupportName('LAT-TST - LATICINIO TESTE')).toEqual({ code: 'LAT-TST', name: 'LATICINIO TESTE' });
