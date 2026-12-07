@@ -281,3 +281,9 @@ Decisão do usuário: o fluxo antigo do movimento (monitor/extensão do GS SIS) 
 - **Verificação:** 342 testes (35 novos: leitor, servidor no Postgres, ficha, bot), tsc, build; E2E novo (F06-H3) envia um .xlsm gerado, confere, aplica e abre a ficha; 34 casos e2e.
 - Em aberto: litros por produtor dependem do `Cod Produtor` estar no cadastro (710 com movimento; os sem cadastro entram quando forem importados); Coleta Agregada ainda sem ligação ao produtor.
 
+## Conferência de RLS: roteiro e fechamento de privilégios (2026-12-07)
+
+Pedido: testar com o Supabase real. Não existe projeto nem credencial neste ambiente (e a conexão Postgres do Supabase não passa pelo proxy HTTPS de credenciais), então preparei o que dá para rodar com um comando assim que houver um projeto: `npm run rls:check` (`scripts/rls-check.mjs`), 26 verificações de catálogo e de comportamento por papel, mais a API REST com a chave `anon` quando `SUPABASE_URL` e `SUPABASE_ANON_KEY` são dados. Nada é gravado. Passou 26/26 no Postgres local com o stub.
+
+Rodando-o achei três folgas reais, fechadas na migração `0006_privilegios_servico.sql`: `schema_migrations` sem RLS e gravável por `authenticated`; tabelas só do servidor (movimento, PIN, sessões, arquivos de envio, apagamentos) com privilégio total para `anon`/`authenticated` (a RLS sem política já barrava as linhas, agora também não há privilégio); `hob_search_producers` com EXECUTE para PUBLIC. 342 testes e tsc passam. O teste no Supabase real segue pendente.
+

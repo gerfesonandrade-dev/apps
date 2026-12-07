@@ -62,4 +62,23 @@ Pagamentos (Stripe), e-mail transacional e OAuth de terceiros não fazem parte d
 - **Painel de envios** (M3): subir ZIP/KML pelo navegador (Storage), conferir sem aplicar, aplicar, arquivar e restaurar (as funções SQL existem e foram testadas na fase da arquitetura). Aqui entram o Inngest e o limite de tamanho de ZIP.
 - **Cron do webhook**: conferir de hora em hora se o `setWebhook` continua certo.
 - **Apagar produtor a pedido (LGPD)**: a função SQL existe; falta o botão no painel.
-- **Testar no Supabase de verdade**: os testes locais usam um *stub* mínimo dos papéis e do schema `auth` (`db/local/supabase-stub.sql`). Rodar os mesmos testes no banco do Supabase confirma que os privilégios padrão dele são os que o stub imita.
+- **Testar no Supabase de verdade** (roteiro pronto: `npm run rls:check`, ver abaixo; falta rodar com o projeto real): os testes locais usam um *stub* mínimo dos papéis e do schema `auth` (`db/local/supabase-stub.sql`). Rodar os mesmos testes no banco do Supabase confirma que os privilégios padrão dele são os que o stub imita.
+
+## Conferir a RLS no Supabase real
+
+Não há projeto Supabase criado nem credenciais neste ambiente, então a conferência real depende de você. O script `rotas-hob/scripts/rls-check.mjs` faz tudo sem gravar nada (fixtures numa transação desfeita) e pode rodar até em produção.
+
+1. Crie um projeto (de preferência um de teste, região São Paulo) e aplique o schema:
+   ```bash
+   cd rotas-hob && DATABASE_URL='postgresql://postgres:SENHA@db.REF.supabase.co:5432/postgres' npm run migrate
+   ```
+2. Rode a verificação (banco e, se quiser, a API REST pública com a chave `anon`):
+   ```bash
+   DATABASE_URL='postgresql://postgres:SENHA@db.REF.supabase.co:5432/postgres' SUPABASE_URL='https://REF.supabase.co' SUPABASE_ANON_KEY='CHAVE_ANON' npm run rls:check
+   ```
+3. O resultado esperado é `26/26` mais as verificações da API (uma por tabela sensível, o insert e a função de apagar). Qualquer ✗ vem com o nome da tabela ou função.
+
+O que ela cobre: papéis `anon`/`authenticated`/`service_role` presentes; RLS ligada em todas as tabelas; `anon` sem privilégio em nenhuma; tabelas só do servidor (PIN, sessões, arquivos de envio, movimento, apagamentos, migrações) sem privilégio para quem usa a API; nenhuma política para `anon`/`public`; escrita só para administrador; funções que alteram dados só para a service role; e, como cada papel, o que consulta, administrador e revogado leem e alteram.
+
+Achados na preparação (corrigidos na migração `0006`): `schema_migrations` não tinha RLS e era gravável por quem está logado; `movimento_atendimentos` e outras tabelas só do servidor mantinham privilégio para `anon` e `authenticated` (a RLS já escondia as linhas); `hob_search_producers` nasceu com EXECUTE para PUBLIC.
+
