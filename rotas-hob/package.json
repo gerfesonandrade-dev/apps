@@ -5,7 +5,7 @@
   "description": "ROTAS HOB: bot de Telegram e painel para produtores e rotas de coleta",
   "scripts": {
     "dev": "next dev",
-    "build": "npm run tokens && next build",
+    "build": "npm run tokens && next build --webpack",
     "start": "next start",
     "tokens": "node scripts/sync-tokens.mjs",
     "test": "vitest run",

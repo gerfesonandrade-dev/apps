@@ -83,7 +83,7 @@ Com a branch ligada, a Hostinger refaz o deploy ao enviar código novo se a opç
 
 ## Se algo falhar
 
-1. **Falha no build:** leia o log. "package.json not found" = Root directory errado (`rotas-hob`). Erro de build do Next 16 com Turbopack: a Hostinger publica correção (redeploy ou build em webpack); me mande o trecho do log.
+1. **Falha no build:** leia o log. "package.json not found" = Root directory errado (`rotas-hob`). "Turbopack is not supported on this platform" (visto no primeiro deploy real, 2026-12-08: o servidor tem glibc antigo e o binário nativo do SWC não carrega): o `build` do projeto já usa `next build --webpack`; se voltar a aparecer, confira se o script `build` em `rotas-hob/package.json` ainda tem `--webpack`.
 2. **Site abre mas dá erro 500:** quase sempre falta variável. Confira `DATABASE_URL` e refaça o deploy.
 3. **Login pelo bot não abre o painel:** `APP_URL` diferente do endereço real, ou o bot sem `TELEGRAM_BOT_USERNAME`.
 4. **O bot não responde:** `npm run webhook -- --info` (URL errada, segredo diferente, erro de entrega).
