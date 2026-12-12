@@ -1,4 +1,4 @@
-import type { Coord, Producer, ProducerAttendance, RouteDetail, SupportKind, SupportPointView } from '../data/types';
+import type { Coord, Producer, ProducerAttendance, RouteDetail, RouteStopView, SupportKind, SupportPointView } from '../data/types';
 import { SUPPORT_KIND_LABEL } from '../data/support';
 
 const NBSP = ' ';
@@ -152,6 +152,35 @@ export function directionsUrl(c: Coord): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`;
 }
 
+/**
+ * Links do Google Maps com a rota inteira, em ordem de visita. Cada link leva até
+ * MAPS_POINTS_PER_LINK pontos (origem + 9 paradas intermediárias + destino, o máximo
+ * do Google Maps fora do navegador do celular); rotas maiores viram trechos que
+ * começam onde o anterior terminou. Paradas sem coordenada válida ficam de fora.
+ */
+export const MAPS_POINTS_PER_LINK = 11;
+export interface RouteMapLink { from: number; to: number; url: string; skipped: number }
+export function routeMapLinks(stops: RouteStopView[], perLink = MAPS_POINTS_PER_LINK): { links: RouteMapLink[]; skipped: number } {
+  const ordered = [...stops].sort((a, b) => a.seq - b.seq);
+  const pts = ordered.filter((s) => s.coord && s.coord.valid) as (RouteStopView & { coord: Coord })[];
+  const skipped = ordered.length - pts.length;
+  const links: RouteMapLink[] = [];
+  if (pts.length === 0) return { links, skipped };
+  const at = (s: { coord: Coord }) => `${s.coord.lat},${s.coord.lon}`;
+  if (pts.length === 1) {
+    links.push({ from: pts[0]!.seq, to: pts[0]!.seq, url: directionsUrl(pts[0]!.coord), skipped: 0 });
+    return { links, skipped };
+  }
+  for (let i = 0; i < pts.length - 1; i += perLink - 1) {
+    const seg = pts.slice(i, i + perLink);
+    const origin = seg[0]!, dest = seg[seg.length - 1]!;
+    const mid = seg.slice(1, -1).map(at).join('|');
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${at(origin)}&destination=${at(dest)}${mid ? `&waypoints=${encodeURIComponent(mid)}` : ''}&travelmode=driving`;
+    links.push({ from: origin.seq, to: dest.seq, url, skipped: 0 });
+  }
+  return { links, skipped };
+}
+
 /** KML com um Placemark por coordenada válida do produtor (lon,lat na ordem do KML). */
 export function producerKml(p: Producer): string {
   const marks = validLocations(p)
@@ -184,7 +213,9 @@ export function routeSummary(r: RouteDetail, nowMs: number): string {
   if (meta.length) out.push(meta.join(' · '));
   out.push(`${r.producerCount} ${r.producerCount === 1 ? 'produtor' : 'produtores'} · ${r.supportCount} ${r.supportCount === 1 ? 'apoio' : 'apoios'}`);
   const invalid = r.stops.filter((s) => s.coord && !s.coord.valid).length;
-  if (invalid) out.push('', `⚠️ ${invalid} parada(s) com coordenada fora da faixa no arquivo.`);
+  if (invalid) out.push('', `⚠️ ${invalid} parada(s) com coordenada fora da faixa no arquivo: ficam fora do mapa.`);
+  const noCoord = r.stops.filter((s) => !s.coord).length;
+  if (noCoord) out.push('', `⚠️ ${noCoord} parada(s) sem coordenada no arquivo: ficam fora do mapa.`);
   const fresh = freshnessLine(r.dataAsOf, nowMs);
   if (fresh) out.push('', fresh);
   return out.join('\n');

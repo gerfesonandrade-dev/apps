@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeHarness, BOOT, expectIncludes } from './bot-harness';
 import { MemoryData } from '@/lib/data/memory';
-import { routeStopsMessages } from '@/lib/bot/format';
+import { routeMapLinks, routeStopsMessages } from '@/lib/bot/format';
 import { parseRoutesKml } from '@/lib/kml/routes';
 import { ROUTES_FIXTURE, seededData } from './helpers';
 
@@ -420,7 +420,28 @@ describe('rotas no bot', () => {
     const h = await ready();
     await h.say(1, 'rota 55901 D');
     expectIncludes(h.last(), '<b>Rota 55901 D</b>', `38,5${NBSP}km`, 'Planejada em 04/12/2026, 16:42', '5 produtores · 2 apoios', 'Dados de 05/12/2026');
-    expect(h.buttons().map((b) => b.text)).toEqual(['Ver produtores', 'Baixar KML']);
+    expect(h.buttons().map((b) => b.text)).toEqual(['Ver produtores', 'Baixar KML', '🗺️ Abrir rota no mapa']);
+    const map = h.buttons().find((b) => b.url)!;
+    const u = new URL(map.url!);
+    expect(u.searchParams.get('api')).toBe('1');
+    expect(u.searchParams.get('travelmode')).toBe('driving');
+    // 7 paradas: origem, 5 intermediárias, destino (laticínio de ida e volta)
+    expect(u.searchParams.get('waypoints')!.split('|')).toHaveLength(5);
+    expect(u.searchParams.get('origin')).toBe(u.searchParams.get('destination'));
+  });
+
+  it('rota com parada inválida: o mapa pula a parada e avisa', async () => {
+    const h = await ready();
+    await h.say(1, 'rota 55902 D');
+    expect(h.last()).toContain('ficam fora do mapa');
+    const map = h.buttons().find((b) => b.url)!;
+    const u = new URL(map.url!);
+    const pts = [u.searchParams.get('origin'), ...(u.searchParams.get('waypoints')?.split('|') ?? []), u.searchParams.get('destination')];
+    for (const p of pts) {
+      const [lat, lon] = p!.split(',').map(Number);
+      expect(Math.abs(lat!)).toBeLessThanOrEqual(90);
+      expect(Math.abs(lon!)).toBeLessThanOrEqual(180);
+    }
   });
 
   it('aceita sem a letra quando só existe uma, e com a letra em minúscula', async () => {
@@ -671,5 +692,34 @@ describe('produtores perto de mim', () => {
     await h.sendLocation(2, -10.1306733, -37.5840883);
     expect(h.last()).toContain('ainda não foi liberado');
     expect(h.last()).not.toContain('MARIA');
+  });
+});
+
+describe('routeMapLinks', () => {
+  const stop = (seq: number, valid = true) => ({ seq, kind: 'produtor' as const, name: `P${seq}`, coord: { lat: -10 - seq / 100, lon: -50, valid } });
+  it('rota grande vira trechos de até 11 pontos que se emendam', () => {
+    const stops = Array.from({ length: 25 }, (_, i) => stop(i + 1));
+    const { links, skipped } = routeMapLinks(stops);
+    expect(skipped).toBe(0);
+    expect(links.map((l) => [l.from, l.to])).toEqual([[1, 11], [11, 21], [21, 25]]);
+    for (const l of links) {
+      const w = new URL(l.url).searchParams.get('waypoints');
+      expect((w ? w.split('|') : []).length).toBeLessThanOrEqual(9);
+    }
+  });
+  it('fora de ordem é ordenada; sem coordenada e inválida ficam de fora', () => {
+    const stops = [stop(3), { seq: 2, kind: 'apoio' as const, name: 'X', coord: null }, stop(1), stop(4, false)];
+    const { links, skipped } = routeMapLinks(stops);
+    expect(skipped).toBe(2);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.from).toBe(1);
+    expect(links[0]!.to).toBe(3);
+    expect(new URL(links[0]!.url).searchParams.get('waypoints')).toBeNull();
+  });
+  it('sem nenhuma coordenada não há link; uma só vira "como chegar"', () => {
+    expect(routeMapLinks([]).links).toEqual([]);
+    const one = routeMapLinks([stop(1)]).links;
+    expect(one).toHaveLength(1);
+    expect(one[0]!.url).toContain('destination=');
   });
 });

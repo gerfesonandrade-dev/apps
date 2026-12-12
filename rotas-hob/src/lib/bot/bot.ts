@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AppUser, DataLayer, PinState, Producer, RouteDetail } from '../data/types';
 import { changeUser } from '../admin/users';
 import {
-  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtDistance, fmtTime, producerKml, routeStopsMessages, routeSummary, supportText, validLocations,
+  buttonLabel, directionsUrl, esc, ficha, fmtDate, fmtDistance, fmtTime, producerKml, routeMapLinks, routeStopsMessages, routeSummary, supportText, validLocations,
 } from './format';
 import { M } from './messages';
 import type { SupportPointView } from '../data/types';
@@ -529,6 +529,12 @@ export function createBot({ token, data, config, botInfo, live }: Opts): Bot {
     const kb = new InlineKeyboard()
       .text('Ver produtores', `t:${await mk('rota_paradas')}`)
       .text('Baixar KML', `t:${await mk('rota_kml')}`);
+    const { links } = routeMapLinks(route.stops);
+    if (links.length === 1) kb.row().url('🗺️ Abrir rota no mapa', links[0]!.url);
+    else links.forEach((l, i) => {
+      if (i % 2 === 0) kb.row();
+      kb.url(`🗺️ Paradas ${l.from} a ${l.to}`, l.url);
+    });
     await reply(ctx, routeSummary(route, now()), kb);
   }
 
