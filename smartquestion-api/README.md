@@ -1,8 +1,12 @@
 # SmartQuestion → API → ROTAS HOB
 
-Lê o WebService oficial do SmartQuestion (V18, só métodos de consulta), guarda os dados do centro 5055, oferece uma API JSON e, quando ligado, entrega ao ROTAS HOB (GS SIS) pela mesma entrada que a extensão do navegador usa. Não precisa de banco nem da extensão SOAP. Requer PHP 8.1+ com curl, dom, xmlreader, mbstring e zip.
+Recebe os Atendimentos do centro 5055, guarda, oferece uma API JSON e, quando ligado, entrega ao ROTAS HOB (GS SIS). Não precisa de banco. Requer PHP 8.1+ com curl, dom, xmlreader, mbstring e zip.
 
-## Instalar
+Há duas origens:
+- **Extensão do navegador (padrão):** a pessoa faz o login no SmartQuestion; a extensão TLC 1.2.0 consulta, gera o Excel e envia para `index.php?recurso=receber` (cabeçalho `X-TLC-Sync-Key` com o `API_TOKEN`). A senha não passa por aqui. O login do site tem captcha oculto, por isso não há login automático.
+- **WebService oficial (V18, só consulta):** só para contas com essa permissão. Usa `SMARTQUESTION_SENHA` e o `cron.php`.
+
+## Instalar (WebService)
 1. Envie a pasta `smartquestion-api` para dentro de `public_html`.
 2. Abra `https://SEU-SITE/smartquestion-api/`. Na primeira visita é criado `rotas-hob-smartquestion/smartquestion.env` **ao lado** de `public_html`.
 3. Nesse arquivo, preencha `SMARTQUESTION_LOGIN` e `SMARTQUESTION_SENHA`. Variáveis de ambiente do servidor com os mesmos nomes valem mais que o arquivo.

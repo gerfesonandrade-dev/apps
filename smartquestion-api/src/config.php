@@ -12,7 +12,7 @@ final class Falha extends \RuntimeException
 final class Config
 {
     public const ARQUIVO = 'smartquestion.env';
-    public const VERSAO = '1.0.1';
+    public const VERSAO = '1.1.0';
     private array $valores = [];
 
     public function __construct(public readonly string $dir)

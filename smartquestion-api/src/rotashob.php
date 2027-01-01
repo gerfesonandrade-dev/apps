@@ -44,6 +44,21 @@ final class RotasHob
         return $r;
     }
 
+    /** Repassa o mesmo Excel que veio do SmartQuestion, sem alterar. */
+    public function repassar(array $meta, ?string $arquivo): array
+    {
+        $json = json_encode($arquivo ? $meta : ['empty'=>true, 'meta'=>$meta], JSON_THROW_ON_ERROR);
+        $c = curl_init($this->config->get('ROTAS_HOB_URL', 'https://gssis.com.br/kml/telegram/webhook.php?tlc_auto_sync=1'));
+        $h = ['X-TLC-Sync-Key: '.$this->config->get('ROTAS_HOB_CHAVE'), 'Expect:']; if (!$arquivo) $h[] = 'Content-Type: application/json';
+        curl_setopt_array($c, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>20, CURLOPT_HTTPHEADER=>$h,
+            CURLOPT_POSTFIELDS=>$arquivo ? ['meta'=>$json, 'export'=>new \CURLFile($arquivo, 'application/octet-stream', 'movement.xlsx')] : $json]);
+        $b = curl_exec($c); $http = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); curl_close($c); $j = is_string($b) ? json_decode($b, true) : null;
+        if ($http === 200 && is_array($j) && ($j['ok'] ?? null) === true) return array_intersect_key($j, array_flip(['accepted', 'changed', 'ignored', 'rows', 'stale']));
+        $motivo = is_string($j['error'] ?? null) ? $j['error'] : 'sem detalhe (código '.$http.')';
+        // 5xx ou falta de resposta: a extensão tenta de novo; os outros precisam de correção.
+        throw new Falha($http === 0 || $http >= 500 ? 'rede' : 'envio', 'O ROTAS HOB não aceitou: '.$motivo);
+    }
+
     private function mandar(string $tipo, ?string $entrada, string $de, string $ate, \DateTimeImmutable $leitura, array $linhas, array $cabecalho): array
     {
         $tmp = tempnam($this->config->dir, 'hob-');

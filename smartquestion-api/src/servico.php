@@ -6,6 +6,7 @@ require_once __DIR__.'/config.php';
 require_once __DIR__.'/cliente.php';
 require_once __DIR__.'/dados.php';
 require_once __DIR__.'/rotashob.php';
+require_once __DIR__.'/receber.php';
 
 final class Servico
 {
@@ -84,6 +85,30 @@ final class Servico
             }
             return $resumo;
         });
+    }
+
+    /** Entrada da extensão: confere o Excel, repassa ao ROTAS HOB (se ligado) e guarda para a API. */
+    public function receber(array $meta, ?string $arquivo): array
+    {
+        $trava = @fopen($this->config->dir.'/recebimento.lock', 'c');
+        if (!$trava || !flock($trava, LOCK_EX)) throw new Falha('rede', 'A pasta privada não está pronta.');
+        try {
+            $novos = $arquivo ? Receber::ler($arquivo, $meta) : [];
+            $hob = $this->config->ligado('ENVIAR_AO_ROTAS_HOB') ? (new RotasHob($this->config))->repassar($meta, $arquivo) : null;
+            $anterior = (string)($this->ler('estado')['recebimento_lido_em'] ?? '');
+            $velho = $anterior !== '' && new \DateTimeImmutable($meta['observedAt']) <= new \DateTimeImmutable($anterior);
+            if (!$velho) {
+                $corte = (new \DateTimeImmutable('now', Dados::fuso()))->modify('-'.self::GUARDAR_DIAS.' days')->format('Y-m-d');
+                $fica = array_filter($this->ler('atendimentos'), static fn(array $r): bool => $r['inicio'] >= $corte && (substr($r['inicio'], 0, 10) < $meta['from'] || substr($r['inicio'], 0, 10) > $meta['to']));
+                $this->gravar('atendimentos', $fica + $novos);
+            }
+            $tipos = array_count_values(array_map(static fn($r) => $r['tipo'] ?: '(vazio)', array_values($novos)));
+            $this->anotar(['ultima_leitura'=>['origem'=>'extensão', 'leitura'=>(new \DateTimeImmutable($meta['observedAt']))->setTimezone(Dados::fuso())->format('c'), 'de'=>$meta['from'], 'ate'=>$meta['to'],
+                'atendimentos'=>count($novos), 'tipos'=>$tipos, 'enviado_ao_rotas_hob'=>$hob !== null], 'ultimo_erro'=>null] + ($velho ? [] : ['recebimento_lido_em'=>$meta['observedAt']]) + ($hob ? ['ultimo_envio'=>date('c')] : []));
+            return ['ok'=>true, 'rows'=>$meta['expectedRows'], 'accepted'=>count($novos), 'stale'=>$velho, 'rotas_hob'=>$hob];
+        } catch (Falha $e) {
+            $this->anotar(['ultimo_erro'=>['quando'=>date('c'), 'tipo'=>$e->tipo, 'mensagem'=>$e->getMessage()]]); throw $e;
+        } finally { flock($trava, LOCK_UN); fclose($trava); }
     }
 
     /** Só contagens e códigos de campos: pode ser compartilhado sem expor produtor, motorista ou placa. */
