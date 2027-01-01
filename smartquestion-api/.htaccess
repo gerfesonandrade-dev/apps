@@ -1,0 +1,7 @@
+Options -Indexes
+DirectoryIndex index.php
+# O PHP da hospedagem às vezes não recebe o cabeçalho Authorization; isto repassa.
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+<FilesMatch "^(cron\.php|README\.md|.*\.env)$">
+  Require all denied
+</FilesMatch>
