@@ -61,12 +61,12 @@ final class Cliente
                 throw new Falha('servico', 'O SmartQuestion respondeu com o código '.$http.' e sem dados.');
             }
             if (stripos($inicio, '<!DOCTYPE') !== false) throw new Falha('servico', 'Resposta recusada por segurança.');
-            yield from self::ler($tmp);
+            yield from $this->ler($tmp);
         } finally { @unlink($tmp); }
     }
 
     /** Lê um item por vez, para não carregar o dia inteiro na memória. */
-    private static function ler(string $arquivo): \Generator
+    private function ler(string $arquivo): \Generator
     {
         $anterior = libxml_use_internal_errors(true); $r = new \XMLReader(); $fim = false;
         try {
@@ -74,7 +74,7 @@ final class Cliente
             $segue = $r->read();
             while ($segue) {
                 if ($r->nodeType === \XMLReader::END_ELEMENT && $r->localName === 'Envelope') $fim = true;
-                if ($r->nodeType === \XMLReader::ELEMENT && $r->localName === 'Fault') throw self::recusa((string)$r->readInnerXml());
+                if ($r->nodeType === \XMLReader::ELEMENT && $r->localName === 'Fault') throw $this->recusa((string)$r->readInnerXml());
                 if ($r->nodeType === \XMLReader::ELEMENT && $r->localName === 'return') {
                     $no = @$r->expand();
                     if ($no === false) throw new Falha('servico', 'A resposta do SmartQuestion veio incompleta.');
@@ -102,12 +102,14 @@ final class Cliente
         return $filhos;
     }
 
-    private static function recusa(string $xml): Falha
+    private function recusa(string $xml): Falha
     {
         $m = preg_match('~<(?:[\w.-]+:)?faultstring[^>]*>(.*?)</~s', $xml, $a) ? html_entity_decode(strip_tags($a[1]), ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
-        // A mensagem original não é exibida: pode repetir o login ou detalhes internos.
-        if (preg_match('/permiss|autoriza[cç]|acesso negado|access denied|forbidden/iu', $m)) return new Falha('permissao', 'O login foi aceito, mas não tem permissão para o WebService. Peça à TI ou ao suporte do SmartQuestion a liberação de consulta por WebService.');
-        if (preg_match('/senha|password|credenc|autentic|login|usu[aá]rio/iu', $m)) return new Falha('credencial', 'O SmartQuestion não aceitou o login e a senha. Corrija o arquivo de configuração antes de tentar de novo.');
-        return new Falha('servico', 'O SmartQuestion recusou a consulta por um motivo não identificado.');
+        $texto = str_replace(array_filter([$this->config->get('SMARTQUESTION_SENHA'), $this->config->get('SMARTQUESTION_LOGIN')]), '[removido]', $m);
+        $texto = trim((string)preg_replace(['~https?://\S+~i', '/[\x00-\x1f\x7f]+|\s+/u'], ['[endereço]', ' '], $texto));
+        $texto = $texto === '' ? '' : ' Resposta do SmartQuestion: "'.mb_substr($texto, 0, 200, 'UTF-8').'"';
+        if (preg_match('/permiss|autoriza[cç]|acesso negado|access denied|forbidden/iu', $m)) return new Falha('permissao', 'O login foi aceito, mas não tem permissão para o WebService. Peça à TI ou ao suporte do SmartQuestion a liberação de consulta por WebService.'.$texto);
+        if (preg_match('/senha|password|credenc|autentic|login|usu[aá]rio/iu', $m)) return new Falha('credencial', 'O SmartQuestion recusou o acesso. Pode ser o login, a senha ou a conta sem liberação para WebService.'.$texto);
+        return new Falha('servico', 'O SmartQuestion recusou a consulta por um motivo não identificado.'.$texto);
     }
 }

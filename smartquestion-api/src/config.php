@@ -12,13 +12,17 @@ final class Falha extends \RuntimeException
 final class Config
 {
     public const ARQUIVO = 'smartquestion.env';
+    public const VERSAO = '1.0.1';
     private array $valores = [];
 
     public function __construct(public readonly string $dir)
     {
         $arquivo = $this->arquivo();
         if (!is_file($arquivo)) return;
-        foreach (preg_split('/\R/', (string)preg_replace('/^\xEF\xBB\xBF/', '', (string)file_get_contents($arquivo))) as $linha) {
+        $texto = (string)preg_replace('/^\xEF\xBB\xBF/', '', (string)file_get_contents($arquivo));
+        // Editor antigo do Windows salva acentos fora do UTF-8; sem converter, a senha iria vazia.
+        if (!mb_check_encoding($texto, 'UTF-8')) $texto = mb_convert_encoding($texto, 'UTF-8', 'Windows-1252');
+        foreach (preg_split('/\r\n|\n|\r/', $texto) as $linha) {
             // Só a primeira "=" separa: senha com "=", "#" ou espaço no meio funciona.
             if (!preg_match('/^\s*([A-Z][A-Z0-9_]*)\s*=(.*)$/', $linha, $m)) continue;
             $valor = trim($m[2]);
@@ -52,7 +56,19 @@ final class Config
 
     /** Muda quando login, senha ou endereço mudam; libera novas tentativas após uma recusa. Não guarda a senha. */
     public function marcaCredencial(): string
-    { return hash_hmac('sha256', $this->get('SMARTQUESTION_LOGIN')."\0".$this->get('SMARTQUESTION_SENHA')."\0".$this->get('SMARTQUESTION_URL'), $this->get('API_TOKEN')); }
+    { return hash_hmac('sha256', $this->get('SMARTQUESTION_LOGIN')."\0".$this->get('SMARTQUESTION_SENHA')."\0".$this->get('SMARTQUESTION_URL')."\0".self::VERSAO, $this->get('API_TOKEN')); }
+
+    /** O que foi lido do arquivo, sem mostrar a senha. */
+    public function conferirAcesso(): array
+    {
+        $s = $this->get('SMARTQUESTION_SENHA'); $avisos = [];
+        foreach (['SMARTQUESTION_LOGIN', 'SMARTQUESTION_SENHA'] as $n) {
+            $b = $this->valores[$n] ?? ''; $a = getenv($n);
+            if (is_string($a) && $a !== '' && $b !== '' && $a !== $b) $avisos[] = $n.' também existe nas variáveis do servidor, e é ela que vale.';
+        }
+        if (preg_match('/[\x{00A0}\x{200B}-\x{200F}\x{FEFF}]/u', $s)) $avisos[] = 'A senha tem um caractere invisível, comum ao copiar e colar. Digite-a de novo no arquivo.';
+        return ['login'=>$this->get('SMARTQUESTION_LOGIN'), 'tamanho_senha'=>mb_strlen($s, 'UTF-8'), 'avisos'=>$avisos];
+    }
 
     /** Cria a pasta e o arquivo modelo na primeira vez. */
     public function preparar(): bool

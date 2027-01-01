@@ -41,6 +41,7 @@ try {
         } elseif ($dentro && hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
             set_time_limit(600); ini_set('memory_limit', '512M');
             if ($acao === 'sair') { $_SESSION = []; session_destroy(); $dentro = false; }
+            if ($acao === 'liberar') { $servico->liberarTentativa(); $aviso = 'Uma nova tentativa foi liberada. Clique em Testar acesso só uma vez.'; }
             if ($acao === 'testar') $resultado = $servico->testar();
             if ($acao === 'ler') $resultado = $servico->sincronizar();
         }
@@ -58,7 +59,8 @@ $quando = static fn(?string $d): string => $d ? (new DateTimeImmutable($d))->set
 <section><h2>2. Entre nesta página</h2><p>Copie do mesmo arquivo o valor de <code>API_TOKEN</code>.</p><form method="post"><input type="hidden" name="acao" value="entrar"><label for="chave">Chave (API_TOKEN)</label><input id="chave" name="chave" type="password" autocomplete="off" required><button>Entrar</button></form></section>
 <?php else: ?>
 <section><h2>Testar</h2><p>Primeiro teste o acesso. Depois leia os dados e confira os números com a tela do SmartQuestion.</p>
-<?php foreach (['testar'=>'Testar acesso', 'ler'=>'Ler dados agora', 'sair'=>'Sair'] as $a=>$rotulo): ?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="acao" value="<?=$a?>"><button<?=$a === 'sair' ? ' class="s"' : ''?>><?=$rotulo?></button></form><?php endforeach; ?></section>
+<?php foreach (($servico->parado() ? ['liberar'=>'Liberar uma tentativa'] : ['testar'=>'Testar acesso', 'ler'=>'Ler dados agora']) + ['sair'=>'Sair'] as $a=>$rotulo): ?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="acao" value="<?=$a?>"><button<?=$a === 'sair' ? ' class="s"' : ''?>><?=$rotulo?></button></form><?php endforeach; ?></section>
+<section><h2>Acesso lido do arquivo</h2><?php $ac = $config->conferirAcesso(); ?><dl><dt>Login</dt><dd><?=h($ac['login'] ?: 'vazio')?></dd><dt>Senha</dt><dd><?=$ac['tamanho_senha'] ? $ac['tamanho_senha'].' caracteres. Confira se é o tamanho da sua senha.' : 'vazia'?></dd></dl><?php foreach ($ac['avisos'] as $x): ?><p><?=h($x)?></p><?php endforeach; ?><p>Versão <?=Config::VERSAO?></p></section>
 <section><h2>Situação</h2><dl><dt>Último acesso confirmado</dt><dd><?=h($quando($s['ultimo_teste']))?></dd><dt>Última leitura</dt><dd><?=h($quando($s['ultima_leitura']['leitura'] ?? null))?></dd><dt>Envio ao ROTAS HOB</dt><dd><?=$s['envio_ligado'] ? 'Ligado. Último envio: '.h($quando($s['ultimo_envio'])) : 'Desligado'?></dd><?php if ($s['ultimo_erro']): ?><dt>Último erro</dt><dd><?=h($quando($s['ultimo_erro']['quando']).': '.$s['ultimo_erro']['mensagem'])?></dd><?php endif; ?></dl></section>
 <?php if ($s['ultima_leitura']): ?><section><h2>Conferência</h2><p>Só contagens e códigos de campos, sem nomes, placas ou senha. Pode copiar e mandar no chat.</p><pre><?=h(json_encode($s['ultima_leitura'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))?></pre></section><?php endif; ?>
 <?php endif; ?></html>

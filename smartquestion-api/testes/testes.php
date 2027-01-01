@@ -23,8 +23,11 @@ $base = ['SMARTQUESTION_LOGIN'=>'teste', 'SMARTQUESTION_SENHA'=>'errada', 'SMART
 $por($base); $s = fn() => new Servico(new Config($priv));
 ok($erro(fn() => $s()->testar()) === 'credencial', 'senha errada é identificada');
 $q = $chamadas(); ok($erro(fn() => $s()->sincronizar()) === 'credencial' && $chamadas() === $q, 'não insiste com a mesma senha recusada');
+ok(str_contains($s()->situacao()['ultimo_erro']['mensagem'], '"Usuário ou senha inválidos"'), 'mostra a resposta do SmartQuestion');
+$s()->liberarTentativa(); ok($erro(fn() => $s()->testar()) === 'credencial' && $chamadas() === $q + 1 && $s()->parado(), 'liberar permite uma tentativa só');
 $base['SMARTQUESTION_SENHA'] = 'a=b#c &<ç'; $por($base);
 ok($s()->testar()['atendimentos_hoje_todos_os_centros'] === 7, 'senha corrigida libera; símbolos na senha funcionam');
+file_put_contents($env, mb_convert_encoding(file_get_contents($env), 'Windows-1252', 'UTF-8')); ok($s()->testar()['ok'] && $s()->config->conferirAcesso()['tamanho_senha'] === 9, 'senha com acento funciona em arquivo salvo pelo Windows'); $por($base);
 $modo('bloqueio'); ok($erro(fn() => $s()->testar()) === 'bloqueado', 'bloqueio do servidor é diferente de senha errada');
 $modo('cortado'); ok($erro(fn() => $s()->sincronizar()) === 'servico' && !is_file($priv.'/atendimentos.json'), 'resposta cortada não é gravada');
 $modo(''); $r = $s()->sincronizar();

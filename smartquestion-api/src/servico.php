@@ -31,13 +31,17 @@ final class Servico
         try {
             $marca = $this->config->marcaCredencial();
             if (hash_equals((string)($this->ler('estado')['credencial_recusada'] ?? ''), $marca))
-                throw new Falha('credencial', 'O login já foi recusado com esta senha. Corrija o arquivo de configuração; as tentativas ficam paradas para não bloquear a conta.');
+                throw new Falha('credencial', 'O acesso já foi recusado com este login e senha. As tentativas estão paradas para não bloquear a conta. Corrija o arquivo ou, se o acesso foi liberado pela TI, use o botão Liberar uma tentativa.');
             try { return $fn(); } catch (Falha $e) {
                 $this->anotar(['ultimo_erro'=>['quando'=>date('c'), 'tipo'=>$e->tipo, 'mensagem'=>$e->getMessage()]] + ($e->tipo === 'credencial' ? ['credencial_recusada'=>$marca] : []));
                 throw $e;
             }
         } finally { flock($trava, LOCK_UN); fclose($trava); }
     }
+
+    /** Só pelo botão da página, nunca pelo cron. Uma nova recusa volta a parar tudo. */
+    public function liberarTentativa(): void { $this->anotar(['credencial_recusada'=>null]); }
+    public function parado(): bool { return hash_equals((string)($this->ler('estado')['credencial_recusada'] ?? ''), $this->config->marcaCredencial()); }
 
     /** Consulta mais leve possível: só a quantidade de atendimentos de hoje. */
     public function testar(): array
